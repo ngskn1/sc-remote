@@ -4,8 +4,8 @@ This is the same screen sharing as `screenshare.html`, plus **game audio without
 
 | File | Platform | How to run |
 |---|---|---|
-| `ScreenShare-2.5.0-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
-| `ScreenShare-2.5.0.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.5.0.AppImage`, then `./ScreenShare-2.5.0.AppImage` |
+| `ScreenShare-2.6.0-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
+| `ScreenShare-2.6.0.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.6.0.AppImage`, then `./ScreenShare-2.6.0.AppImage` |
 
 Everything in the browser version works here too: a fixed room code, saved friends, wait-for-host and auto-rejoin, and changing any setting, the audio source or the shared window while live. See `README.md` next to `screenshare.html`.
 
@@ -13,7 +13,13 @@ Everything in the browser version works here too: a fixed room code, saved frien
 
 Settings are saved in a `ScreenShare-data` folder next to the executable. Keep the two together on a USB stick and your settings travel with them.
 
-**New in 2.5.0:** a new sign-in for remote desktop (SRP, a password-authenticated key exchange). Neither a stranger who connects to your PC nor something posing as the PC you connect to gets anything it could use to test password guesses on its own computer: each try needs a new connection, and the lockout limits those. 2.5.0 (and SC-Remote 1.4.0) only connect to PCs running 2.5.0 / SC-Remote 1.4.0 or newer, so update the PCs you connect to first; older apps can still connect to an updated PC.
+**New in 2.6.0** (remote desktop, the same as SC-Remote 1.5.0–1.5.5):
+- Copy and paste of files works both ways with Windows: what arrives can be pasted in Explorer (Paste was greyed out), and files copied in Explorer reach the other computer. Copies of 2 GB or more ask first, in the corner card (Copy / ✕).
+- The Files panel has two tabs: the other PC, and this computer (upload from it, and choose where downloads go). Buttons for the other PC's drives (💽 C:, 💽 D:…), and **☆ Favorite** keeps a folder as a button for next time. Whole folders download with ⬇.
+- A wrong password is no longer refused now and then when the password is right.
+- Linux: after "Restart to apply" (the encoder setting), the AppImage opens again by itself.
+
+**2.5.0:** a new sign-in for remote desktop (SRP, a password-authenticated key exchange). Neither a stranger who connects to your PC nor something posing as the PC you connect to gets anything it could use to test password guesses on its own computer: each try needs a new connection, and the lockout limits those. 2.5.0 (and SC-Remote 1.4.0) only connect to PCs running 2.5.0 / SC-Remote 1.4.0 or newer, so update the PCs you connect to first; older apps can still connect to an updated PC.
 
 **2.4.0:** the PC you connect to must prove that it knows the password too, before it receives a single key press. **This computer** has a **Connection history**: who connected, from which address and for how long, and who tried with a wrong password.
 
@@ -139,7 +145,7 @@ The session window:
 
 **Windows** shows a "Windows protected your PC" warning because the exe isn't code-signed. Click **More info → Run anyway**. A portable exe unpacks itself on every start, so it takes a few seconds to open.
 
-**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.5.0.AppImage --appimage-extract-and-run`.
+**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.6.0.AppImage --appimage-extract-and-run`.
 
 ## Build from source
 
