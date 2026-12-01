@@ -85,7 +85,7 @@ await s.evaluate(() => {
     g.drawImage(v, 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H).data;
     let mag = 0; const cols = new Uint8Array(W);
-    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    for (let i = 0, p = 0; i < W * Math.floor(H * 0.85) * 4; i += 4, p++) {      // (not the taskbar)
       const r = d[i], gg = d[i + 1], b = d[i + 2];
       if (r > 200 && gg < 80 && b > 200) mag++;
       if (gg > 180 && r < 100 && b < 100) cols[p % W] = 1;
