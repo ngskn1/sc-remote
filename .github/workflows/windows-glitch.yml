@@ -1,0 +1,35 @@
+# Counts glitched frames in a remote desktop session on Windows (test/windows/glitch.mjs). Run it from the Actions tab.
+name: SC-Remote Windows glitch check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run dist:remote
+      - name: Install SC-Remote (silently, as the release would be)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist-remote\SC-Remote-Setup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          sc.exe query SCRemote
+          Get-ChildItem 'C:\Program Files\SC-Remote' | Select-Object -First 5
+      - name: Connect and count glitched frames
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          npm install --no-save playwright@1.56.1
+          node test/windows/glitch.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-output
+          path: test-output
