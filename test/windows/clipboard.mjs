@@ -281,18 +281,28 @@ const pointerPixels = () => s.evaluate(([w, h]) => { const v = document.getEleme
   const d = g.getImageData(Math.round((w / 2 - 30) * sx), Math.round((h / 2 - 30) * sy), Math.round(70 * sx), Math.round(70 * sy)).data;
   let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 128) > 40 || Math.abs(d[i + 1] - 128) > 40) n++; return n; }, [screenSize.width, screenSize.height]);
 const setHide = on => s.evaluate(on => { const c = document.getElementById('hidePtr'); c.checked = on; c.onchange(); }, on);
+// what the system arrow looks like now, drawn by this user (Windows hides the pointer on a machine without a mouse,
+// as here, so the picture can't show it: the system pointer's own picture is checked instead)
+const arrowPixels = () => +ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = New-Object System.Drawing.Bitmap 64, 64; $g = [System.Drawing.Graphics]::FromImage($b); $g.Clear([System.Drawing.Color]::FromArgb(0, 0, 0, 0)); [System.Windows.Forms.Cursors]::Default.Draw($g, (New-Object System.Drawing.Rectangle 0, 0, 32, 32)); $n = 0; for ($x = 0; $x -lt 32; $x++) { for ($y = 0; $y -lt 32; $y++) { if ($b.GetPixel($x, $y).A -gt 0) { $n++ } } }; $n`);
+console.log('pointer state here:', ps(`Add-Type -Name CI -Namespace U -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct C { public int cb; public int flags; public System.IntPtr h; public int x; public int y; } [DllImport(\"user32.dll\")] public static extern bool GetCursorInfo(ref C c);'; $c = New-Object U.CI+C; $c.cb = 24; [U.CI]::GetCursorInfo([ref]$c) | Out-Null; 'flags=' + $c.flags + ' (1 shown, 2 suppressed: no mouse)'`));
 await setHide(false); await sleep(2500); movePointer(); await sleep(1500);
-const shown = await pointerPixels();
-ok(shown > 20, 'with "Hide its pointer" off, the PC\'s pointer is in the picture: ' + shown + ' pointer pixels');
+const shown = await pointerPixels(), arrowShown = arrowPixels();
+console.log(`off: ${shown} pointer pixels in the picture; the system arrow has ${arrowShown} pixels`);
+ok(arrowShown > 20, 'with "Hide its pointer" off, the system arrow is visible: ' + arrowShown + ' pixels');
 await setHide(true); await sleep(2500); movePointer(); await sleep(1500);
-const hiddenPx = await pointerPixels();
+const hiddenPx = await pointerPixels(), arrowHidden = arrowPixels();
 ok(hiddenPx === 0, 'on: the PC\'s pointer is not in the picture: ' + hiddenPx + ' pointer pixels');
+ok(arrowHidden === 0, 'on: the system arrow is blank: ' + arrowHidden + ' pixels');
 ok(/pointer: hidden while controlled/.test(read(AGENT_LOG)), 'the PC hid it (log)');
 const shapeHere = await until(() => s.evaluate(() => document.getElementById('screen').style.cursor), 5000);
 ok(shapeHere === 'default', 'this app\'s pointer takes the PC pointer\'s shape: ' + shapeHere);
-await setHide(false); await sleep(2500); movePointer(); await sleep(1500);
-const back = await pointerPixels();
-ok(back > 20, 'off again: the PC\'s pointer is back (its own pointer scheme): ' + back + ' pointer pixels');
+await setHide(false); await sleep(2500);
+const arrowBack = arrowPixels();
+ok(arrowBack === arrowShown, 'off again: the system arrow is back as it was (' + arrowBack + ' pixels)');
+await setHide(true); await sleep(2500);
+ok(arrowPixels() === 0, 'on again: blank again');
+await s.evaluate(() => leave()); await sleep(4000);
+ok(arrowPixels() === arrowShown, 'the session ends: the system arrow is back');
 await app.evaluate(() => globalThis.__grey && globalThis.__grey.close());
 console.log('agent log:\n' + agentLogSince());
 
