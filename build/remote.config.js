@@ -44,6 +44,8 @@ module.exports = {
   linux: {
     target: [{ target: 'AppImage', arch: ['x64'] }], category: 'Network', executableName: 'sc-remote',
     synopsis: 'Remote desktop with an ID and password', ...(fs.existsSync(icon) ? { icon } : {}),
+    // linux/sc-cursor.c (npm run linux-bin): hides this PC's pointer while it is controlled
+    extraResources: [{ from: 'build/linux-bin', to: 'bin', filter: ['sc-cursor'] }],
   },
   // one name for every version: the app replaces this file when it updates itself (the release says the version)
   appImage: { artifactName: 'SC-Remote-x86_64.AppImage' },

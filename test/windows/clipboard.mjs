@@ -265,6 +265,37 @@ const pcList = await until(() => { const l = userFileList(); return /large\.bin/
 ok(!!pcList, 'and it is on the PC\'s clipboard, ready to paste: ' + pcList);
 console.log('agent log:\n' + agentLogSince());
 
+// "Hide its pointer": the PC's pointer is not in the picture (its system pointers are blank while controlled),
+// the app's own pointer takes its shape, and unticking (or the session ending) brings it back
+section('hide the PC\'s pointer');
+await app.evaluate(({ BrowserWindow, screen }) => {
+  const b = screen.getPrimaryDisplay().bounds;
+  const w = new BrowserWindow({ ...b, frame: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#808080', focusable: false });
+  w.setAlwaysOnTop(true, 'screen-saver'); w.loadURL('data:text/html,<body style="margin:0;background:%23808080"></body>'); globalThis.__grey = w;
+});
+const screenSize = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().bounds);
+const cx = Math.round(screenSize.width / 2), cy = Math.round(screenSize.height / 2);
+const movePointer = () => ps(`Add-Type -Name P -Namespace U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int x, int y);'; [U.P]::SetCursorPos(${cx - 20}, ${cy - 20}) | Out-Null; Start-Sleep -Milliseconds 100; [U.P]::SetCursorPos(${cx}, ${cy}) | Out-Null`);
+const pointerPixels = () => s.evaluate(([w, h]) => { const v = document.getElementById('screen'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  const g = c.getContext('2d'); g.drawImage(v, 0, 0); const sx = c.width / w, sy = c.height / h;
+  const d = g.getImageData(Math.round((w / 2 - 30) * sx), Math.round((h / 2 - 30) * sy), Math.round(70 * sx), Math.round(70 * sy)).data;
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 128) > 40 || Math.abs(d[i + 1] - 128) > 40) n++; return n; }, [screenSize.width, screenSize.height]);
+const setHide = on => s.evaluate(on => { const c = document.getElementById('hidePtr'); c.checked = on; c.onchange(); }, on);
+await setHide(false); await sleep(2500); movePointer(); await sleep(1500);
+const shown = await pointerPixels();
+ok(shown > 20, 'with "Hide its pointer" off, the PC\'s pointer is in the picture: ' + shown + ' pointer pixels');
+await setHide(true); await sleep(2500); movePointer(); await sleep(1500);
+const hiddenPx = await pointerPixels();
+ok(hiddenPx === 0, 'on: the PC\'s pointer is not in the picture: ' + hiddenPx + ' pointer pixels');
+ok(/pointer: hidden while controlled/.test(read(AGENT_LOG)), 'the PC hid it (log)');
+const shapeHere = await until(() => s.evaluate(() => document.getElementById('screen').style.cursor), 5000);
+ok(shapeHere === 'default', 'this app\'s pointer takes the PC pointer\'s shape: ' + shapeHere);
+await setHide(false); await sleep(2500); movePointer(); await sleep(1500);
+const back = await pointerPixels();
+ok(back > 20, 'off again: the PC\'s pointer is back (its own pointer scheme): ' + back + ' pointer pixels');
+await app.evaluate(() => globalThis.__grey && globalThis.__grey.close());
+console.log('agent log:\n' + agentLogSince());
+
 section('logs');
 console.log('--- the agent\'s whole log:\n' + read(AGENT_LOG).split('\n').filter(l => /clip|file|stage|error|fail/i.test(l)).slice(-80).join('\n'));
 fs.copyFileSync(AGENT_LOG, path.join(OUT, 'agent-remote.log'));

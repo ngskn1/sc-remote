@@ -81,8 +81,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libx11-dev libxfixes-dev libxcursor-dev
       - run: npm ci --ignore-scripts
       - run: npm run dist:remote-linux
+        env:
+          SC_REQUIRE_LINUX_BIN: '1'
       - name: Check that it starts
         env:
           SCREENSHARE_SMOKE: '1'
@@ -91,6 +94,7 @@ jobs:
           xvfb-run -a ./dist-remote/linux-unpacked/sc-remote --no-sandbox || true
           cat smoke.txt
           grep -q '^SMOKE OK' smoke.txt
+          test -x ./dist-remote/linux-unpacked/resources/bin/sc-cursor
       - uses: actions/upload-artifact@v4
         with:
           name: linux

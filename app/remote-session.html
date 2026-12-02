@@ -123,6 +123,7 @@
   </div>
   <button id="fs" title="Fullscreen (in fullscreen, Alt+Tab and the Windows key go to the remote PC; hold Esc to leave)">Fullscreen</button>
   <button id="auditBtn" class="hidden" title="Who connected to this PC, and when (lab admins)">Log</button>
+  <label class="chk" title="Hide the other PC's pointer: it trails behind in the picture. Your own pointer takes its shape."><input type="checkbox" id="hidePtr" checked> Hide its pointer</label>
   <label class="chk" title="Keep this toolbar visible"><input type="checkbox" id="pin"> Pin</label>
   <button id="disc" class="danger">Disconnect</button>
 </div>
@@ -159,9 +160,9 @@ const R = window.remoteApp;
 const $ = id => document.getElementById(id);
 const video = $('screen');
 const store = (() => { try { return JSON.parse(localStorage.getItem('remote-session-prefs')) || {}; } catch { return {}; } })();
-const q = { fps: store.fps || 30, sharp: store.sharp !== false, codec: store.codec || 'VP8', clip: store.clip !== false };
+const q = { fps: store.fps || 30, sharp: store.sharp !== false, codec: store.codec || 'VP8', clip: store.clip !== false, hidePtr: store.hidePtr !== false };
 const savePrefs = () => { try { localStorage.setItem('remote-session-prefs', JSON.stringify(q)); } catch {} };
-$('fps').value = q.fps; $('quality').value = q.sharp ? 'sharp' : 'smooth'; $('codec').value = q.codec; $('clip').checked = q.clip;
+$('fps').value = q.fps; $('quality').value = q.sharp ? 'sharp' : 'smooth'; $('codec').value = q.codec; $('clip').checked = q.clip; $('hidePtr').checked = q.hidePtr;
 
 let creds = null, peer = null, ctl = null, token = null, call = null, pendingCall = null;
 let displays = [], current = 0, wantDisplay = null, ended = false, retries = 0, retryTimer = null, hostName = '';
@@ -170,6 +171,8 @@ let hostOs = '', myRole = null, pendingHostKey = null, hostCaps = {}, expectProo
 // and the session it is resuming ("resume": that session's token), so the PC can tell it apart from a new computer.
 // It also gives up after a while: a window left open somewhere mustn't come back hours later.
 let auto = false, lastToken = null, lostSince = 0;
+let ptrHidden = false;
+const CURSORS = new Set(['default', 'text', 'pointer', 'wait', 'progress', 'crosshair', 'move', 'not-allowed', 'help', 'ew-resize', 'ns-resize', 'nwse-resize', 'nesw-resize', 'grab', 'grabbing', 'copy']);
 const AUTO_GIVE_UP = 10 * 60 * 1000;
 const resumeInfo = () => (auto ? { auto: true, ...(lastToken ? { resume: lastToken } : {}) } : {});
 
@@ -259,7 +262,7 @@ async function onControl(c, m) {
       const seq = c.helloSeq = (c.helloSeq || 0) + 1;
       hostName = m.name || '';
       overlay('Signing in…');
-      const prefs = { fps: q.fps, sharp: q.sharp, codec: q.codec, clip: q.clip, ...resumeInfo() };
+      const prefs = { fps: q.fps, sharp: q.sharp, codec: q.codec, clip: q.clip, hidePointer: q.hidePtr, ...resumeInfo() };
       if (wantDisplay != null) prefs.display = wantDisplay;
       if (creds.mode === 'lab') {
         if (m.mode !== 'lab' || m.labId !== creds.labId) { ended = true; overlay(`That is not ${creds.pc} of ${creds.lab}.`, 'err', 'again'); return; }
@@ -328,6 +331,14 @@ async function onControl(c, m) {
       break;
     case 'display': current = m.i; wantDisplay = m.i; $('display').value = String(m.i); break;
     case 'clip': if (q.clip) R.clipSet({ kind: m.kind, data: m.kind === 'image' ? toBytes(m.data) : String(m.data) }); break;
+    // the other PC's pointer: hidden there (or not available), and its shape for this one
+    case 'pointer-state':
+      ptrHidden = !!m.hidden; if (!ptrHidden) video.style.cursor = '';
+      $('hidePtr').disabled = !m.available;
+      $('hidePtr').parentElement.title = m.available ? t('Hide the other PC\'s pointer: it trails behind in the picture. Your own pointer takes its shape.') : t('Not available on that PC (its desktop doesn\'t allow it)');
+      if (!m.available) $('hidePtr').checked = false;
+      break;
+    case 'cursor': if (ptrHidden && CURSORS.has(m.kind)) video.style.cursor = m.kind; break;
     case 'pong': rtt = Math.round(performance.now() - m.ts); lastPong = performance.now(); break;
     case 'notice': toast(m.text, 8000); R.log('notice from the other PC: ' + m.text); break;
     case 'audit': showAudit(m.items || []); break;
@@ -366,7 +377,7 @@ function lost(reason) {
   clearTimeout(retryTimer);
   retryTimer = setTimeout(connect, wait);
 }
-function cleanupVideo() { video.srcObject = null; if (call) { try { call.close(); } catch {} call = null; } }
+function cleanupVideo() { ptrHidden = false; video.style.cursor = ''; video.srcObject = null; if (call) { try { call.close(); } catch {} call = null; } }
 
 function fillDisplays() {
   $('display').replaceChildren(...displays.map(d => new Option(d.label, String(d.i))));
@@ -380,6 +391,7 @@ $('quality').onchange = () => { q.sharp = $('quality').value === 'sharp'; savePr
 $('fps').onchange = () => { q.fps = +$('fps').value; savePrefs(); send({ t: 'quality', fps: q.fps }); };
 $('codec').onchange = () => { q.codec = $('codec').value; savePrefs(); send({ t: 'quality', codec: q.codec }); toast('Switching codec…', 2000); };
 $('clip').onchange = () => { q.clip = $('clip').checked; savePrefs(); R.clipWatch(q.clip && !!token); send({ t: 'clip-sync', on: q.clip }); };
+$('hidePtr').onchange = () => { q.hidePtr = $('hidePtr').checked; savePrefs(); send({ t: 'pointer', hide: q.hidePtr }); };
 $('pin').onchange = () => $('bar').classList.toggle('pinned', $('pin').checked);
 $('disc').onclick = () => {
   ended = true; send({ t: 'release' }); leave();

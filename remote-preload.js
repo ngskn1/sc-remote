@@ -78,6 +78,8 @@ contextBridge.exposeInMainWorld('remoteApp', {
   auditTail: () => inv('remote:audit-tail'),
   sas: () => inv('remote:sas'),
   onDesktop: cb => ipcRenderer.on('remote:desktop', (_e, d) => cb(d)),
+  cursorHide: on => inv('remote:cursor', on),
+  onCursorShape: cb => ipcRenderer.on('remote:cursor-shape', (_e, k) => cb(k)),
   onFrame: cb => ipcRenderer.on('remote:frame', (_e, f) => cb(f)),
   onPolicyChanged: cb => ipcRenderer.on('remote:policy-changed', (_e, c) => cb(c)),
   // lab edition: member side

@@ -10,3 +10,4 @@ build/sc-remote/update.json
 *.pem
 *.key
 !build/sc-remote/update-public.pem
+build/linux-bin/

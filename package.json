@@ -9,9 +9,10 @@
     "assets": "node scripts/copy-assets.js",
     "start": "npm run assets && electron .",
     "windows-bin": "node scripts/build-windows-bin.js",
-    "dist": "npm run assets && electron-builder --win portable --linux AppImage",
+    "linux-bin": "node scripts/build-linux-bin.js",
+    "dist": "npm run assets && npm run linux-bin && electron-builder --win portable --linux AppImage",
     "dist:remote": "npm run assets && npm run windows-bin && electron-builder --config build/remote.config.js --win nsis",
-    "dist:remote-linux": "npm run assets && electron-builder --config build/remote.config.js --linux AppImage",
+    "dist:remote-linux": "npm run assets && npm run linux-bin && electron-builder --config build/remote.config.js --linux AppImage",
     "dist:remote-mac": "npm run assets && electron-builder --config build/remote.config.js --mac",
     "dist:lab": "npm run assets && npm run windows-bin && electron-builder --config build/lab.config.js --win nsis --linux AppImage",
     "release:remote": "node scripts/release-remote.js"
@@ -39,7 +40,8 @@
     "linux": {
       "target": [{ "target": "AppImage", "arch": ["x64"] }],
       "category": "Network",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [{ "from": "build/linux-bin", "to": "bin", "filter": ["sc-cursor"] }]
     },
     "appImage": { "artifactName": "ScreenShare-${version}.AppImage" },
     "publish": null,

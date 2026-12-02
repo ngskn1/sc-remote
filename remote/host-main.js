@@ -909,6 +909,62 @@ module.exports = function setupRemote({ readAppSettings, writeAppSettings, appDi
   function stopUserWorker() { if (ufs) { const p = ufs.proc; ufs = null; try { p.kill(); } catch {} } }
   app.on('will-quit', stopUserWorker);
 
+  /* ---------------- the pointer while someone controls this PC ---------------- */
+  // The screen capture draws this PC's pointer into the video, where it trails behind the controlling computer's
+  // own pointer. If the controller asks, the pointer is hidden here (Windows: blank system pointers, in the
+  // signed-in user's helper, remote/clipfiles.js; X11: remote/../linux/sc-cursor.c), and its shape is sent along,
+  // so the controller shows its own pointer in that shape. Back when the session ends, or if SC-Remote stops.
+  let pointerHidden = false, curHelper = null;
+  const pointerMarker = () => path.join(app.getPath('userData'), 'pointer-hidden');      // (Windows: hidden when it stopped)
+  const sendShape = k => { if (engine && !engine.isDestroyed()) engine.webContents.send('remote:cursor-shape', String(k).slice(0, 20)); };
+  clipFiles.onShape(sendShape);
+  function linuxPointerHelper() {
+    if (curHelper) return curHelper;
+    if (process.env.XDG_SESSION_TYPE === 'wayland' || !process.env.DISPLAY) return null;
+    const exe = [process.env.SCREENSHARE_TEST && process.env.SCREENSHARE_CURSOR_HELPER, path.join(process.resourcesPath || '', 'bin', 'sc-cursor'),
+      path.join(__dirname, '..', 'build', 'linux-bin', 'sc-cursor')].find(p => p && fs.existsSync(p));
+    if (!exe) return null;
+    const { spawn } = require('child_process');
+    const proc = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let buf = '';
+    proc.stdout.setEncoding('utf8');
+    proc.stdout.on('data', d => {
+      buf += d;
+      for (let i; (i = buf.indexOf('\n')) >= 0; ) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('shape ')) sendShape(line.slice(6)); }
+    });
+    proc.stderr.on('data', d => logOnce('pointer helper: ' + String(d).trim()));
+    proc.stdin.on('error', () => {});
+    proc.on('exit', code => { if (curHelper === proc) { curHelper = null; pointerHidden = false; } if (code) logOnce(`pointer helper ended (${code})`); });
+    proc.on('error', () => { if (curHelper === proc) curHelper = null; });
+    return (curHelper = proc);
+  }
+  async function setPointerHidden(on) {
+    const leftHidden = !on && process.platform === 'win32' && fs.existsSync(pointerMarker());
+    if (on === pointerHidden && !leftHidden) return true;
+    if (process.platform === 'win32') {
+      await clipFiles.cursorWin(on);
+      try { on ? fs.writeFileSync(pointerMarker(), '1') : fs.rmSync(pointerMarker(), { force: true }); } catch {}
+    } else if (process.platform === 'linux') {
+      const h = linuxPointerHelper();
+      if (!h) return false;
+      h.stdin.write(on ? 'hide\n' : 'show\n');
+    } else return false;
+    pointerHidden = on;
+    log(`pointer: ${on ? 'hidden while controlled' : 'shown again'}`);
+    return true;
+  }
+  ipcMain.handle('remote:cursor', async (e, on) => {
+    if (!isEngine(e.sender)) return false;
+    try { return await setPointerHidden(!!on); } catch (err) { logOnce('pointer: could not ' + (on ? 'hide' : 'show') + ' it: ' + err.message); return false; }
+  });
+  // Windows: SC-Remote stopped while the pointer was hidden (a crash, a power cut): bring it back
+  setTimeout(() => {
+    if (process.platform === 'win32' && fs.existsSync(pointerMarker()) && !pointerHidden) {
+      clipFiles.cursorWin(false).then(() => { fs.rmSync(pointerMarker(), { force: true }); log('pointer: shown again (it was hidden when SC-Remote stopped)'); }, () => {});
+    }
+  }, 5000);
+  app.on('will-quit', () => { if (curHelper) { try { curHelper.stdin.end(); } catch {} } });
+
   // Where a request's file operations run: here, or (the Windows agent, for members) as the signed-in user.
   // restricted: here, but the agent can't run them as anyone else: only the allowed folders (allowedPath).
   const LOCAL = { call: (fn, ...args) => Promise.resolve().then(() => F[fn](...args)), restricted: false };

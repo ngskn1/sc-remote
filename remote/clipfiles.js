@@ -199,13 +199,61 @@ public static class SCClip {
     } finally { w.DestroyHandle(); }
   }
 }
+
+// The pointer, while someone controls this PC (and asked for it): every system pointer made blank, so the screen
+// capture draws none and the controlling computer shows its own pointer, which moves at once; and which shape it has
+// now ("EVENT shape text"), so that pointer can take it. Programs' own pointers (not the system ones) still show.
+// Back with Windows' own setting (SPI_SETCURSORS reloads the person's pointer scheme).
+public static class SCCursor {
+  [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public int x, y; }
+  [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO ci);
+  [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr hInst, IntPtr id);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SetSystemCursor(IntPtr hcur, uint id);
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr CreateCursor(IntPtr hInst, int xHot, int yHot, int w, int h, byte[] andPlane, byte[] xorPlane);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint action, uint uParam, IntPtr pv, uint winIni);
+  static readonly uint[] IDS = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
+  static readonly string[] KIND = { "default", "text", "wait", "crosshair", "default", "default", "default", "nwse-resize", "nesw-resize", "ew-resize", "ns-resize", "move", "not-allowed", "pointer", "progress", "help", "default", "default" };
+  static System.Threading.Timer timer; static string last = ""; static bool hidden;
+  static readonly object gate = new object();
+  public static string Shape() {
+    CURSORINFO ci = new CURSORINFO(); ci.cbSize = Marshal.SizeOf(typeof(CURSORINFO));
+    if (!GetCursorInfo(ref ci) || ci.hCursor == IntPtr.Zero) return "default";
+    for (int i = 0; i < IDS.Length; i++) if (LoadCursor(IntPtr.Zero, new IntPtr(IDS[i])) == ci.hCursor) return KIND[i];
+    return "default";
+  }
+  public static void Hide() {
+    lock (gate) {
+      byte[] andPlane = new byte[32 * 4], xorPlane = new byte[32 * 4];
+      for (int i = 0; i < andPlane.Length; i++) andPlane[i] = 0xFF;            // transparent everywhere
+      foreach (uint id in IDS) { IntPtr c = CreateCursor(IntPtr.Zero, 0, 0, 32, 32, andPlane, xorPlane); if (c != IntPtr.Zero) SetSystemCursor(c, id); }
+      hidden = true;
+      if (timer == null) timer = new System.Threading.Timer(Tick, null, 0, 50);
+    }
+  }
+  public static void Show() {
+    lock (gate) {
+      if (timer != null) { timer.Dispose(); timer = null; }
+      if (hidden) SystemParametersInfo(0x57, 0, IntPtr.Zero, 0);              // SPI_SETCURSORS
+      hidden = false; last = "";
+    }
+  }
+  static void Tick(object o) {
+    string k;
+    try { k = Shape(); } catch { return; }
+    if (k == last) return;
+    last = k;
+    lock (Console.Out) { Console.Out.WriteLine("EVENT shape " + k); Console.Out.Flush(); }
+  }
+}
 '@
 [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
 while ($true) {
   $l = [Console]::In.ReadLine()
   if ($null -eq $l) { break }
   try {
-    if ($l.StartsWith('READ ')) {
+    if ($l -eq 'CURSOR hide') { [SCCursor]::Hide(); [Console]::Out.WriteLine('OK []') }
+    elseif ($l -eq 'CURSOR show') { [SCCursor]::Show(); [Console]::Out.WriteLine('OK []') }
+    elseif ($l.StartsWith('READ ')) {
       $a = $l.Split(' ')
       [Console]::Out.WriteLine('OK ' + [SCClip]::Read($a[1] -eq '1', [uint32]$a[2]))
     } elseif ($l -eq 'GET') {
@@ -219,13 +267,15 @@ while ($true) {
     }
   } catch { [Console]::Out.WriteLine('ERR ' + $_.Exception.Message.Replace([char]10, ' ')) }
   [Console]::Out.Flush()
-}`;
+}
+[SCCursor]::Show()`;
 
 // SC-Remote's agent runs as the system account, and Windows shows that account an empty clipboard (its own copies
 // do reach the user). So for the agent the helper runs as the person signed in, started by SC-Remote's helper
 // program ("as-user"): configure({ asUser: () => [helper.exe, ['as-user']] | null, log }).
-let conf = { asUser: null, log: () => {} };
+let conf = { asUser: null, log: () => {}, onShape: () => {} };
 function configure(c) { conf = { ...conf, ...c }; stop(); }
+function onShape(fn) { conf.onShape = fn; }      // (no restart of the helper, unlike configure)
 const PS_ARGS = () => ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64')];
 let win = null, winDownUntil = 0;
 function winHelper() {
@@ -256,6 +306,7 @@ function winHelper() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (line === 'READY') { resolveReady(true); continue; }
+      if (line.startsWith('EVENT ')) { const [, what, ...rest] = line.split(' '); if (what === 'shape') conf.onShape(rest.join(' ')); continue; }
       const q = queue.shift(); if (!q) continue;
       if (line.startsWith('OK ')) { try { q.resolve(JSON.parse(line.slice(3))); } catch { q.resolve([]); } }
       else q.reject(new Error(line.slice(4)));
@@ -287,6 +338,9 @@ async function writeFiles(paths) {
   if (process.platform === 'win32') return winHelper().ask('SET ' + JSON.stringify(paths));
   throw new Error('not supported on this OS');
 }
+// The pointer while someone controls this PC (Windows: system pointers made blank; see SCCursor above)
+async function cursorWin(hide) { await winHelper().ask(hide ? 'CURSOR hide' : 'CURSOR show'); }
+
 // Everything copied (files, text, picture) through the helper, when it runs as the signed-in user; else null
 // (the caller reads the clipboard itself). The picture is only sent again when the clipboard changed.
 let shot = { seq: -1, png: null };
@@ -302,6 +356,7 @@ async function readAll(withImage) {
   }
   return { text: typeof r.text === 'string' ? r.text : '', png, files: Array.isArray(r.files) ? r.files.map(String) : [] };
 }
-function stop() { if (win) { try { win.proc.stdin.end(); win.proc.kill(); } catch {} win = null; } }
+// (end of input first: the helper puts the pointer back if it was hidden, then ends; stopped for good soon after)
+function stop() { if (win) { const p = win.proc; win = null; try { p.stdin.end(); } catch {} setTimeout(() => { try { p.kill(); } catch {} }, 1500).unref(); } }
 
-module.exports = { readFiles, writeFiles, readAll, configure, stop, parseUris, parsePlistPaths, plistOf, WIN_SCRIPT };
+module.exports = { readFiles, writeFiles, readAll, cursorWin, onShape, configure, stop, parseUris, parsePlistPaths, plistOf, WIN_SCRIPT };
