@@ -333,7 +333,7 @@ async function onControl(c, m) {
     case 'clip': if (q.clip) R.clipSet({ kind: m.kind, data: m.kind === 'image' ? toBytes(m.data) : String(m.data) }); break;
     // the other PC's pointer: hidden there (or not available), and its shape for this one
     case 'pointer-state':
-      ptrHidden = !!m.hidden; if (!ptrHidden) video.style.cursor = '';
+      ptrHidden = !!m.hidden; video.style.cursor = ptrHidden && CURSORS.has(m.shape) ? m.shape : '';
       $('hidePtr').disabled = !m.available;
       $('hidePtr').parentElement.title = m.available ? t('Hide the other PC\'s pointer: it trails behind in the picture. Your own pointer takes its shape.') : t('Not available on that PC (its desktop doesn\'t allow it)');
       if (!m.available) $('hidePtr').checked = false;

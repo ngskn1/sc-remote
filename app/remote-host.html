@@ -153,9 +153,10 @@ async function setPointer(hide) {
   s.pointer = hide;
   const ok = await R.cursorHide(hide).catch(() => false);
   if (session !== s) { if (hide) R.cursorHide(false); return; }
-  try { s.conn.send({ t: 'pointer-state', hidden: hide && ok, available: ok || !hide }); } catch {}
+  try { s.conn.send({ t: 'pointer-state', hidden: hide && ok, available: ok || !hide, shape: lastShape }); } catch {}
 }
-R.onCursorShape(kind => { if (session && session.pointer) try { session.conn.send({ t: 'cursor', kind }); } catch {} });
+let lastShape = 'default';
+R.onCursorShape(kind => { lastShape = kind; if (session && session.pointer) try { session.conn.send({ t: 'cursor', kind }); } catch {} });
 
 async function startSession(conn, opts, auth = {}) {
   if (session) endSession('Another computer took over', opts.name);

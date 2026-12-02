@@ -301,7 +301,7 @@ const arrowBack = arrowPixels();
 ok(arrowBack === arrowShown, 'off again: the system arrow is back as it was (' + arrowBack + ' pixels)');
 await setHide(true); await sleep(2500);
 ok(arrowPixels() === 0, 'on again: blank again');
-await s.evaluate(() => leave()); await sleep(4000);
+await s.evaluate(() => { ended = true; leave(); }); await sleep(4000);       // (as closing the window does)
 ok(arrowPixels() === arrowShown, 'the session ends: the system arrow is back');
 await app.evaluate(() => globalThis.__grey && globalThis.__grey.close());
 console.log('agent log:\n' + agentLogSince());
