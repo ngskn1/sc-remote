@@ -81,21 +81,25 @@ function onControl(conn) {
       checking = true;
       let r;
       const name = String(msg.name || conn.peer).slice(0, 60);
+      // a computer reconnecting by itself doesn't take this PC from whoever is using it now (only someone choosing
+      // to connect does); the same controller resuming its own session is fine
+      const busy = !!(msg.auto && session && session.conn !== conn && !(typeof msg.resume === 'string' && msg.resume === session.token));
+      const busyInfo = busy ? { busy: true, by: session.name || '' } : {};
       if (cfg.mode === 'lab') {
         if (msg.mode !== 'lab') { conn.send({ t: 'denied', reason: 'This lab PC only accepts lab members (use ScreenShare Remote).' }); setTimeout(() => conn.close(), 500); return; }
         const [hostFp, clientFp] = dtlsFingerprints(conn);      // computed here, never taken from the other side
-        r = await R.verifyKey({ pub: msg.pub, sig: msg.sig, nonce, hostFp, clientFp, purpose: msg.purpose === 'publish' ? 'publish' : 'session', policy: msg.policy, name }, name);
+        r = await R.verifyKey({ pub: msg.pub, sig: msg.sig, nonce, hostFp, clientFp, purpose: msg.purpose === 'publish' ? 'publish' : 'session', policy: msg.policy, name, ...busyInfo }, name);
         if (r.ok && msg.purpose === 'publish') { conn.send({ t: 'policy-ok', version: r.version }); setTimeout(() => conn.close(), 500); return; }
       } else {
         const [hostFp, clientFp] = dtlsFingerprints(conn);      // computed here, never taken from the other side
         const answer = pake && msg.pake && typeof msg.pake === 'object' ? { id: pake.id, A: msg.pake.A, m1: msg.pake.m1 } : null;
         r = await R.verify(nonce, String(msg.mac || ''), name, msg.bound && hostFp && clientFp ? { hostFp, clientFp } : null,
-                           { cnonce: typeof msg.cnonce === 'string' ? msg.cnonce : '', ...(answer ? { pake: answer } : {}), ...(await remoteAddress(conn)) });
+                           { cnonce: typeof msg.cnonce === 'string' ? msg.cnonce : '', ...(answer ? { pake: answer } : {}), ...(await remoteAddress(conn)), ...busyInfo });
       }
       settled();
-      if (!r.ok) { conn.send({ t: 'denied', reason: r.reason }); setTimeout(() => conn.close(), 500); return; }
+      if (!r.ok) { conn.send({ t: 'denied', reason: r.reason, ...(r.code === 'busy' ? { code: 'busy', by: r.by || '' } : {}) }); setTimeout(() => conn.close(), 500); return; }
       authed = true; clearTimeout(timeout);
-      startSession(conn, msg, r).catch(e => { conn.send({ t: 'denied', reason: 'Could not capture the screen: ' + e.message }); setTimeout(() => conn.close(), 500); endSession(); });
+      startSession(conn, { ...msg, name }, r).catch(e => { conn.send({ t: 'denied', reason: 'Could not capture the screen: ' + e.message }); setTimeout(() => conn.close(), 500); endSession(); });
       return;
     }
     if (!session || session.conn !== conn) return;
@@ -143,9 +147,9 @@ const allowClipboard = () => cfg.mode !== 'lab' || cfg.settings.clipboard !== fa
 const allowFiles = () => cfg.mode !== 'lab' || cfg.settings.files !== false;
 
 async function startSession(conn, opts, auth = {}) {
-  if (session) endSession('Another computer took over');
+  if (session) endSession('Another computer took over', opts.name);
   const q = { fps: [15, 30, 60].includes(opts.fps) ? opts.fps : 30, sharp: opts.sharp !== false, codec: ['VP8', 'VP9', 'H264', 'AV1'].includes(opts.codec) ? opts.codec : 'VP8' };
-  session = { conn, token: randomHex(16), q, clip: opts.clip !== false && allowClipboard(), stream: null, call: null, display: 0, files: new Set(),
+  session = { conn, token: randomHex(16), q, name: String(opts.name || ''), clip: opts.clip !== false && allowClipboard(), stream: null, call: null, display: 0, files: new Set(),
               role: auth.member ? auth.member.role : 'owner', sid: auth.sid, seen: Date.now() };
   const displays = await R.displays();
   const want = Number.isInteger(opts.display) && displays[opts.display] ? opts.display : Math.max(0, displays.findIndex(d => d.primary));
@@ -234,10 +238,10 @@ async function switchDisplay(i) {
   session.conn.send({ t: 'display', i: info.i });
 }
 
-function endSession(reason) {
+function endSession(reason, by) {
   const s = session; if (!s) return;
   session = null;
-  try { if (reason && s.conn.open) s.conn.send({ t: 'bye', reason }); } catch {}
+  try { if (reason && s.conn.open) s.conn.send({ t: 'bye', reason, ...(by ? { by: String(by).slice(0, 60) } : {}) }); } catch {}
   setTimeout(() => { try { s.conn.close(); } catch {} }, reason ? 300 : 0);
   try { s.call && s.call.close(); } catch {}
   if (s.stream) s.stream.getTracks().forEach(t => t.stop());

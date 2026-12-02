@@ -1095,6 +1095,7 @@ module.exports = function setupRemote({ readAppSettings, writeAppSettings, appDi
     if (labHost.version() !== (before ? before.version : 0)) onPolicyUpdated(before);
     if (!r.ok) return r;
     if (payload.purpose === 'publish') { labHost.audit('publish', { member: r.member.name, version: labHost.version() }); return { ...r, version: labHost.version() }; }
+    if (payload.busy) return { ok: false, code: 'busy', by: String(payload.by || '').slice(0, 60), reason: 'In use by another computer' };
     if (!(await askConsent(r.member.name))) { labHost.audit('declined', { member: r.member.name }); return { ok: false, reason: 'The person at that PC declined the connection.' }; }
     endSession();                            // a new controller replaces the old one
     session = { ...r.member, peer, started: Date.now() };
@@ -1119,6 +1120,11 @@ module.exports = function setupRemote({ readAppSettings, writeAppSettings, appDi
       if (AGENT) audit('denied', { name, addr: from.addr, reason: r.reason });
       historyAdd('denied', name, from, r.code || 'bad');
       return { ok: false, reason: r.reason };
+    }
+    // (right password, but a reconnect by itself while someone else is connected: not let in, see remote-host.html)
+    if (extra && extra.busy) {
+      historyAdd('denied', name, from, 'busy');
+      return { ok: false, code: 'busy', by: String(extra.by || '').slice(0, 60), reason: 'In use by another computer' };
     }
     if (AGENT && !(await askConsent(name))) {
       audit('declined', { name, addr: from.addr }); historyAdd('denied', name, from, 'declined');

@@ -166,6 +166,12 @@ $('fps').value = q.fps; $('quality').value = q.sharp ? 'sharp' : 'smooth'; $('co
 let creds = null, peer = null, ctl = null, token = null, call = null, pendingCall = null;
 let displays = [], current = 0, wantDisplay = null, ended = false, retries = 0, retryTimer = null, hostName = '';
 let hostOs = '', myRole = null, pendingHostKey = null, hostCaps = {}, expectProof = null, stalls = 0;
+// Reconnecting by itself (after the connection dropped) never takes the PC away from someone else: it says "auto",
+// and the session it is resuming ("resume": that session's token), so the PC can tell it apart from a new computer.
+// It also gives up after a while: a window left open somewhere mustn't come back hours later.
+let auto = false, lastToken = null, lostSince = 0;
+const AUTO_GIVE_UP = 10 * 60 * 1000;
+const resumeInfo = () => (auto ? { auto: true, ...(lastToken ? { resume: lastToken } : {}) } : {});
 
 /* ---------------- ui helpers ---------------- */
 // mode: 'password' asks for it again; 'again' offers to reconnect after the other side ended the session
@@ -253,7 +259,7 @@ async function onControl(c, m) {
       const seq = c.helloSeq = (c.helloSeq || 0) + 1;
       hostName = m.name || '';
       overlay('Signing in…');
-      const prefs = { fps: q.fps, sharp: q.sharp, codec: q.codec, clip: q.clip };
+      const prefs = { fps: q.fps, sharp: q.sharp, codec: q.codec, clip: q.clip, ...resumeInfo() };
       if (wantDisplay != null) prefs.display = wantDisplay;
       if (creds.mode === 'lab') {
         if (m.mode !== 'lab' || m.labId !== creds.labId) { ended = true; overlay(`That is not ${creds.pc} of ${creds.lab}.`, 'err', 'again'); return; }
@@ -295,7 +301,7 @@ async function onControl(c, m) {
           return;
         }
       }
-      token = m.token; displays = m.displays || []; current = m.current; hostName = m.name || hostName; hostOs = m.os || hostOs;
+      token = m.token; lastToken = m.token; auto = false; lostSince = 0; displays = m.displays || []; current = m.current; hostName = m.name || hostName; hostOs = m.os || hostOs;
       if (m.policy) R.labOffer(creds.labId, m.policy);          // the PC had a newer lab policy: keep it
       if (creds.mode === 'lab') R.labRemember(creds.labId, hostName || creds.pc);   // connection history
       else R.signedIn(creds.password);                         // save the PC / its password only now that it worked
@@ -312,11 +318,13 @@ async function onControl(c, m) {
       break;
     case 'denied':
       ended = true; dot('bad');
+      // (in use by someone else, and this was a reconnect by itself: "Reconnect" takes over, if that is what you want)
+      if (m.code === 'busy') { overlay(t('{0} is being used from another computer ({1}), so this window didn\'t reconnect by itself. Reconnect to take over.', hostName || creds.name || t('That PC'), String(m.by || '?')), '', 'again'); break; }
       overlay(m.reason || 'Access denied', 'err', /password/i.test(m.reason || '') ? 'password' : 'again');
       break;
     case 'bye':
       ended = true; dot('bad'); cleanupVideo();
-      overlay(m.reason || 'Disconnected', '', 'again');
+      overlay(t(m.reason || 'Disconnected') + (m.by ? ` (${String(m.by).slice(0, 60)})` : ''), '', 'again');
       break;
     case 'display': current = m.i; wantDisplay = m.i; $('display').value = String(m.i); break;
     case 'clip': if (q.clip) R.clipSet({ kind: m.kind, data: m.kind === 'image' ? toBytes(m.data) : String(m.data) }); break;
@@ -346,6 +354,13 @@ function lost(reason) {
   if (ended) return;
   cleanupVideo();
   dot('bad');
+  auto = true;
+  if (!lostSince) lostSince = Date.now();
+  if (Date.now() - lostSince > AUTO_GIVE_UP) {          // (10 minutes without getting back in: stop, and say so)
+    ended = true;
+    overlay(t('{0} Stopped trying to reconnect after 10 minutes.', t(reason || 'Connection lost.')), '', 'again');
+    return;
+  }
   const wait = Math.min(5000, 1500 * 2 ** Math.min(retries++, 2));     // 1.5 s, 3 s, then every 5 s
   overlay(t('{0} Reconnecting in {1} s…', t(reason || 'Connection lost.'), Math.round(wait / 1000)));
   clearTimeout(retryTimer);
@@ -381,9 +396,9 @@ for (const b of document.querySelectorAll('[data-keys]')) b.onclick = () => {
   [...keys].reverse().forEach(k => send({ t: 'k', c: k, d: 0 }));
   $('keysMenu').classList.remove('open'); video.focus();
 };
-$('retry').onclick = () => { creds.password = $('pw').value; $('pw').value = ''; ended = false; retries = 0; connect(); overlay('Connecting…'); };
+$('retry').onclick = () => { creds.password = $('pw').value; $('pw').value = ''; ended = false; retries = 0; auto = false; lostSince = 0; connect(); overlay('Connecting…'); };
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('retry').click(); });
-$('again').onclick = () => { ended = false; retries = 0; overlay('Connecting…'); connect(); };
+$('again').onclick = () => { ended = false; retries = 0; auto = false; lostSince = 0; overlay('Connecting…'); connect(); };
 $('trust').onclick = async () => {
   await R.labTrustHost(creds.labId, creds.pc, pendingHostKey);
   ended = false; retries = 0; overlay('Connecting…'); connect();

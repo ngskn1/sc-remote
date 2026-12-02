@@ -8,8 +8,8 @@ SC-Remote is the remote-desktop-only edition of ScreenShare, for the group's Win
 
 | File | What it is |
 |---|---|
-| `SC-Remote-Setup-1.5.5.exe` | Windows 10/11 installer: the app, plus the background service that makes the PC reachable. |
-| `SC-Remote-1.5.5-mac.dmg` | Mac (Intel and Apple Silicon, macOS 12 or newer): connects to other PCs. The Mac itself can't be controlled. |
+| `SC-Remote-Setup-1.5.6.exe` | Windows 10/11 installer: the app, plus the background service that makes the PC reachable. |
+| `SC-Remote-1.5.6-mac.dmg` | Mac (Intel and Apple Silicon, macOS 12 or newer): connects to other PCs. The Mac itself can't be controlled. |
 | `SC-Remote-x86_64.AppImage` | Linux (64-bit): connects to other PCs, and can be controlled while someone is signed in. |
 
 All three are on [the Releases page](https://github.com/ngskn1/sc-remote/releases/latest), always in their newest version.
@@ -37,7 +37,7 @@ The installer also does the following:
 
 **PCs you only connect from** (your own laptop, say) use the same installer. Untick **Allow remote access to this PC** and click Save. The service then stays idle and nobody can connect to that PC.
 
-**Silent install** (`SC-Remote-Setup-1.5.5.exe /S`) skips the settings window, and remote access stays off. To set it up later, open the app on that PC and click **Configurar o acesso remoto…** (Set up remote access…).
+**Silent install** (`SC-Remote-Setup-1.5.6.exe /S`) skips the settings window, and remote access stays off. To set it up later, open the app on that PC and click **Configurar o acesso remoto…** (Set up remote access…).
 
 ## 2. Connecting
 
@@ -60,6 +60,8 @@ On that PC, open SC-Remote. Under **Este computador** (This computer) you see th
 ## Connection history
 
 **Este computador** has **Histórico de conexões** (Connection history): every connection to this PC with its date, the name and network address of the computer that connected, and how long it lasted, plus the attempts that were refused (wrong password, too many wrong passwords, declined by the person at the PC). Anyone using the PC can read it, and nobody can edit or clear it from the app. It keeps the last 200 connections and the last 100 refused attempts, counted separately, so a burst of failed attempts can't push the real connections off the list.
+
+One computer at a time controls a PC. Connecting from another computer takes over, and the one that was connected is told which computer did. A window whose connection dropped reconnects by itself, but never takes the PC from someone else: if another computer is connected by then, it stops and says so (**Reconectar** takes over, if you mean to), and the history shows it as "not let in: reconnecting by itself…". A window that can't get back in stops trying after 10 minutes, so one left open on another computer doesn't come back hours later.
 
 The name is what the other computer calls itself, so it isn't proof of who it was. The address is the one the connection really used. A row of wrong passwords from an address you don't know means someone is guessing: change that PC's password to a longer one.
 
@@ -141,7 +143,7 @@ If any step fails, send me the logs from section 5.
 
 ### On a Mac (connects only)
 
-1. Download `SC-Remote-1.5.5-mac.dmg`, open it and drag **SC-Remote** into **Applications**.
+1. Download `SC-Remote-1.5.6-mac.dmg`, open it and drag **SC-Remote** into **Applications**.
 2. Open SC-Remote. The first time, macOS refuses ("Apple could not verify…"), because the app isn't registered with Apple (that costs US$99 a year). Click **Done**, then go to **System Settings › Privacy & Security**, scroll down to the message about SC-Remote and click **Open Anyway**. Confirm with your Mac's password. From then on it opens normally.
    - On macOS 14 or older you can instead Control-click SC-Remote in Applications and choose **Open**.
    - If macOS says the app "is damaged", run this once in Terminal and open it again: `xattr -dr com.apple.quarantine /Applications/SC-Remote.app`

@@ -224,7 +224,7 @@ $('sconf').onclick = async () => {
 /* ---- connection history: who connected to this PC, and who tried ---- */
 const pad = n => String(n).padStart(2, '0');
 const fmtWhen = iso => { const d = new Date(iso); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const REFUSED = { wrong: 'wrong password', locked: 'refused: too many wrong passwords', declined: 'declined by the person at this PC', old: 'refused: outdated app', bad: 'refused: invalid request' };
+const REFUSED = { wrong: 'wrong password', locked: 'refused: too many wrong passwords', declined: 'declined by the person at this PC', old: 'refused: outdated app', bad: 'refused: invalid request', busy: 'not let in: reconnecting by itself while another computer was connected' };
 async function renderHistory() {
   const list = await R.history();
   if (!list) return;
