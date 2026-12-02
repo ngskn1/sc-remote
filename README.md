@@ -4,8 +4,8 @@ This is the same screen sharing as `screenshare.html`, plus **game audio without
 
 | File | Platform | How to run |
 |---|---|---|
-| `ScreenShare-2.6.2-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
-| `ScreenShare-2.6.2.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.6.2.AppImage`, then `./ScreenShare-2.6.2.AppImage` |
+| `ScreenShare-2.6.3-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
+| `ScreenShare-2.6.3.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.6.3.AppImage`, then `./ScreenShare-2.6.3.AppImage` |
 
 Everything in the browser version works here too: a fixed room code, saved friends, wait-for-host and auto-rejoin, and changing any setting, the audio source or the shared window while live. See `README.md` next to `screenshare.html`.
 
@@ -13,7 +13,9 @@ Everything in the browser version works here too: a fixed room code, saved frien
 
 Settings are saved in a `ScreenShare-data` folder next to the executable. Keep the two together on a USB stick and your settings travel with them.
 
-**New in 2.6.2:** remote desktop: **Hide its pointer** (session toolbar, on by default): the other PC's pointer no longer shows in the picture, where it trails behind; your own pointer takes its shape. Linux PCs need an X11 desktop for it (not Wayland).
+**New in 2.6.3:** Linux: Hide its pointer also works over terminals and other GTK 3 programs.
+
+**2.6.2:** remote desktop: **Hide its pointer** (session toolbar, on by default): the other PC's pointer no longer shows in the picture, where it trails behind; your own pointer takes its shape. Linux PCs need an X11 desktop for it (not Wayland).
 
 **2.6.1:** remote desktop: a window reconnecting by itself no longer takes the PC from someone using it (only choosing to connect does), and stops trying after 10 minutes; the message says which computer took over.
 
@@ -149,7 +151,7 @@ The session window:
 
 **Windows** shows a "Windows protected your PC" warning because the exe isn't code-signed. Click **More info → Run anyway**. A portable exe unpacks itself on every start, so it takes a few seconds to open.
 
-**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.6.2.AppImage --appimage-extract-and-run`.
+**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.6.3.AppImage --appimage-extract-and-run`.
 
 ## Build from source
 

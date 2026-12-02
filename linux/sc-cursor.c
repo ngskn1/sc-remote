@@ -4,18 +4,20 @@
 //
 // The screen capture draws into every frame the pointer it gets from XFixes, and neither hiding the pointer
 // (XFixesHideCursor) nor renaming cursors changes that (Chromium-based programs make unnamed cursors). So the windows
-// under the pointer get a blank pointer (XDefineCursor), again whenever the pointer changes or moves to another
-// window; and they get theirs back afterwards (XUndefineCursor: their program sets its pointer again on the next change).
+// under the pointer get a blank pointer (XDefineCursor, and XIDefineCursor for the mouse itself: GTK 3 programs such
+// as terminals set theirs that way, and it wins over the window's), again whenever the pointer changes or moves to
+// another window; and they get theirs back afterwards (their program sets its pointer again on the next change).
 //
 // stdin, one per line:  hide | show | quit        (end of input: show, then exit)
 // stdout:               ready
 //                       shape <kind>              default text pointer wait progress crosshair move not-allowed help
 //                                                 ew-resize ns-resize nwse-resize nesw-resize grab grabbing copy
 //
-// Build: cc -O2 -o sc-cursor sc-cursor.c -lX11 -lXfixes -lXcursor
+// Build: cc -O2 -o sc-cursor sc-cursor.c -lX11 -lXfixes -lXcursor -lXi
 #include <X11/Xlib.h>
 #include <X11/Xcursor/Xcursor.h>
 #include <X11/extensions/Xfixes.h>
+#include <X11/extensions/XInput2.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +28,7 @@ static Display *dpy;
 static Window root;
 static Cursor blank;
 static int hidden = 0;
+static int pointer_dev = -1;            // the mouse (the "client pointer"), for XIDefineCursor; -1: no XInput 2
 
 /* ---- the windows given a blank pointer (to give theirs back) ---- */
 static Window *touched; static size_t n_touched, cap_touched;
@@ -42,13 +45,17 @@ static void blank_under_pointer(void) {
   for (int depth = 0; depth < 32; depth++) {
     if (!XQueryPointer(dpy, w, &r, &child, &rx, &ry, &wx, &wy, &mask) || !child) break;
     XDefineCursor(dpy, child, blank);
+    if (pointer_dev >= 0) XIDefineCursor(dpy, pointer_dev, child, blank);
     remember(child);
     w = child;
   }
   XFlush(dpy);
 }
 static void give_back(void) {
-  for (size_t i = 0; i < n_touched; i++) XUndefineCursor(dpy, touched[i]);
+  for (size_t i = 0; i < n_touched; i++) {
+    XUndefineCursor(dpy, touched[i]);
+    if (pointer_dev >= 0) XIUndefineCursor(dpy, pointer_dev, touched[i]);
+  }
   n_touched = 0;
   XSync(dpy, False);
 }
@@ -134,6 +141,13 @@ int main(void) {
   if (!XFixesQueryExtension(dpy, &ev, &er)) { fprintf(stderr, "no XFixes\n"); return 2; }
   XSetErrorHandler(ignore_errors);
   root = DefaultRootWindow(dpy);
+  int xi_op, xi_ev, xi_err, major = 2, minor = 0;
+  if (XQueryExtension(dpy, "XInputExtension", &xi_op, &xi_ev, &xi_err) && XIQueryVersion(dpy, &major, &minor) == Success) {
+    // the master pointer ("Virtual core pointer"; programs set their device pointer for it)
+    int n = 0; XIDeviceInfo *devs = XIQueryDevice(dpy, XIAllMasterDevices, &n);
+    for (int i = 0; i < n; i++) if (devs[i].use == XIMasterPointer) { pointer_dev = devs[i].deviceid; break; }
+    if (devs) XIFreeDeviceInfo(devs);
+  }
   char zero = 0;
   Pixmap p = XCreateBitmapFromData(dpy, root, &zero, 1, 1);
   XColor black = { 0 };
