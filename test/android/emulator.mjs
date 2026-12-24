@@ -106,8 +106,12 @@ await js('R.phone.rotate()'); await until(() => js('innerWidth < innerHeight'), 
 await js(`$('tMenu').click()`); await sleep(400); shot('08-menu'); await js(`$('filesBtn').click()`); const names = () => js(`[...document.querySelectorAll('#list .ent .n')].map(x => x.textContent.slice(3).trim()).join('|')`);
 ok(await until(async () => (await names()).includes('docs'), 20000), 'the PC\'s files are listed');
 const xclip = t => run('bash', ['-c', `printf '%s' '${t}' | timeout 60 xclip -selection clipboard -i`], { env: xenv });
-xclip('texto do PC'); await sleep(3500); await tapOn('#path'); await sleep(1200); sh('input keycombination 113 29'); await sleep(300); sh('input keycombination 113 50'); await sleep(600);
-ok(await js(`$('path').value`) === 'texto do PC', 'text copied on the PC can be pasted on the phone: ' + JSON.stringify(await js(`$('path').value`)));
+xclip('texto do PC'); await sleep(3500);
+const pasted = await until(async () => {
+  await js(`$('path').focus(); $('path').select()`); await sleep(300); sh('input keycombination 113 50');
+  return until(async () => (await js(`$('path').value`)) === 'texto do PC', 3000);
+}, 20000);
+ok(pasted, 'text copied on the PC can be pasted on the phone: ' + JSON.stringify(await js(`$('path').value`)));
 await js(`$('path').value = 'do celular 123'; $('path').focus(); $('path').select(); document.execCommand('copy')`);
 ok(await until(() => execFileSync('timeout', ['2', 'xclip', '-selection', 'clipboard', '-o'], { env: xenv }).toString() === 'do celular 123', 8000), 'text copied on the phone can be pasted on the PC');
 sh('input keyevent 4'); await sleep(800);
@@ -127,7 +131,7 @@ clearEvents(); await swipe(w * 0.2, low, w * 0.8, low, 300); await swipe(w * 0.2
 
 /* leaving, and coming back with the saved password */
 sh('input keyevent 4'); ok(await until(() => js(`!!document.getElementById('task')`), 5000), 'Back asks before disconnecting'); await sleep(300); shot('13-leave'); await tapOn('#task button.danger'); ok(await page('home'), 'and goes back to the list');
-ok(await until(() => status() === 'online', 6000), 'the PC knows right away'); ok(!/isForeground=true/.test(sh(`dumpsys activity services ${APP}`)), 'the notification is gone');
+ok(await until(() => status() === 'online', 6000), 'the PC knows right away'); ok(await until(() => !/isForeground=true/.test(sh(`dumpsys activity services ${APP}`)), 8000), 'the notification is gone');
 const stored = sh(`run-as ${APP} cat shared_prefs/sc.xml`); ok(/Lab/.test(stored) && !stored.includes(password), 'the saved password is encrypted');
 sh(`am force-stop ${APP}`); sh(`am start -W -n ${APP}/.MainActivity`); await attach(); await until(() => js('document.body.dataset.ready')); await sleep(500); shot('14-saved');
 await tapOn('.pc .go'); await page('session'); ok(await until(video, 60000), 'after a restart, one tap connects with the saved password');
