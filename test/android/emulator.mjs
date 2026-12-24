@@ -32,10 +32,10 @@ w = s.root.create_window(800, 0, 800, 900, 0, s.root_depth, background_pixel=0x3
 w.map(); d.flush(); f = open(sys.argv[1], 'a', buffering=1)
 while True:
     e = d.next_event()
-    if e.type in (X.ButtonPress, X.ButtonRelease): f.write('%s%d ' % ('down' if e.type == X.ButtonPress else 'up', e.detail))
+    if e.type in (X.ButtonPress, X.ButtonRelease): f.write('%s%d\\n' % ('down' if e.type == X.ButtonPress else 'up', e.detail))
 `);
 run('python3', [S + '/ev.py', S + '/ev.txt'], { env: xenv }); run('xterm', ['-u8', '-geometry', '90x40+0+0', '-e', 'sh', '-c', `cat > ${S}/typed.txt`], { env: xenv });
-const events = () => (fs.existsSync(S + '/ev.txt') ? fs.readFileSync(S + '/ev.txt', 'utf8').trim() : ''), clearEvents = () => fs.writeFileSync(S + '/ev.txt', '');
+const events = () => (fs.existsSync(S + '/ev.txt') ? fs.readFileSync(S + '/ev.txt', 'utf8').trim().split('\n').join(' ') : ''), clearEvents = () => fs.writeFileSync(S + '/ev.txt', '');
 const typed = () => fs.readFileSync(S + '/typed.txt', 'utf8');
 const doc = crypto.randomBytes(2 * 1024 * 1024 + 77); fs.writeFileSync(PC + '/docs/dados ção.bin', doc);
 
@@ -108,7 +108,7 @@ ok(await until(async () => (await names()).includes('docs'), 20000), 'the PC\'s 
 const xclip = t => run('bash', ['-c', `printf '%s' '${t}' | timeout 60 xclip -selection clipboard -i`], { env: xenv });
 xclip('texto do PC'); await sleep(3500); await tapOn('#path'); await sleep(1200); sh('input keycombination 113 29'); await sleep(300); sh('input keycombination 113 50'); await sleep(600);
 ok(await js(`$('path').value`) === 'texto do PC', 'text copied on the PC can be pasted on the phone: ' + JSON.stringify(await js(`$('path').value`)));
-await js(`$('path').value = 'do celular 123'; $('path').focus()`); sh('input keycombination 113 29'); await sleep(300); sh('input keycombination 113 31');
+await js(`$('path').value = 'do celular 123'; $('path').focus(); $('path').select(); document.execCommand('copy')`);
 ok(await until(() => execFileSync('timeout', ['2', 'xclip', '-selection', 'clipboard', '-o'], { env: xenv }).toString() === 'do celular 123', 8000), 'text copied on the phone can be pasted on the PC');
 sh('input keyevent 4'); await sleep(800);
 

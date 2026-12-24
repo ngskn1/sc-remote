@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
       case "log": Log.i(TAG, a.getString(0)); return null;
       case "openUrl": { String u = a.getString(0); if (u.startsWith("https://")) ui.post(() -> view(Uri.parse(u), null)); return null; }
 
-      case "insets": ui.post(() -> { if (insets != null) js("__sc.event('insets'," + insets + ")"); }); return null;
+      case "insets": ui.post(() -> { if (insets != null) js("window.__sc&&__sc.event('insets'," + insets + ")"); }); return null;
       case "keyboard": { boolean on = a.getBoolean(0); ui.post(() -> keyboard(on)); return null; }
       case "haptic": ui.post(() -> web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)); return null;
       case "rotate": ui.post(() -> setRequestedOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT
@@ -219,7 +219,7 @@ public final class MainActivity extends Activity {
       case "session": { boolean on = a.getBoolean(0); String title = a.optString(1), end = a.optString(2); ui.post(() -> connection(on, title, end)); return null; }
 
       case "clipWatch": { boolean on = a.getBoolean(0); ui.post(() -> { clipWatch = on; clipSeen = clipTime(); }); return null; }
-      case "clipSet": { String t = a.getString(0); ui.post(() -> { clipMine = t; clipboard.setPrimaryClip(ClipData.newPlainText("SC-Remote", t)); clipSeen = clipTime(); }); return null; }
+      case "clipSet": { String t = a.getString(0); ui.post(() -> { clipMine = t; clipboard.setPrimaryClip(ClipData.newPlainText("SC-Remote", t)); clipSeen = clipTime(); Log.i(TAG, "clipboard: " + t.length() + " characters from the PC"); }); return null; }
 
       case "updateGet": updater.glance(); return updater.get();
       case "updateCheck": return updater.check();
@@ -244,7 +244,7 @@ public final class MainActivity extends Activity {
     }
   }
 
-  private void reply(int id, boolean ok, Object value) { js("__sc.reply(" + id + "," + ok + "," + json(value) + ")"); }
+  private void reply(int id, boolean ok, Object value) { js("window.__sc&&__sc.reply(" + id + "," + ok + "," + json(value) + ")"); }
   private void event(String name, Object value) { js("window.__sc&&__sc.event(" + JSONObject.quote(name) + "," + json(value) + ")"); }
   private static String json(Object v) { return v == null ? "null" : v instanceof String ? JSONObject.quote((String) v) : v.toString(); }
   private void js(String code) { ui.post(() -> { if (web != null) web.evaluateJavascript(code, null); }); }
@@ -328,6 +328,7 @@ public final class MainActivity extends Activity {
     CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).getText();
     if (t == null || t.length() == 0 || t.length() > 1000000 || t.toString().equals(clipMine)) return;
     clipMine = null;
+    Log.i(TAG, "clipboard: " + t.length() + " characters to the PC");
     event("clip", t.toString());
   }
   @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) { bars(); lookAtClipboard(); } }

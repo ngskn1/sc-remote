@@ -4,7 +4,7 @@
 'use strict';
 (function () {
   const waiting = new Map(), listeners = {};
-  let next = 1;
+  let next = Math.floor(Math.random() * 1e9);            // (an answer meant for the page before this one finds nobody here)
   const call = (method, ...args) => new Promise((resolve, reject) => {
     const id = next++;
     waiting.set(id, { resolve, reject });

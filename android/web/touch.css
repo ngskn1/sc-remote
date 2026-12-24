@@ -79,5 +79,6 @@
 .phone #places { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; } .phone #places * { touch-action: pan-x; } .phone .chip { flex: none; }
 .phone #filesFoot { font-size: 13px; } .phone #footText a { padding: 8px 4px; }
 .phone #acts { z-index: 9; } .phone #toast { z-index: 10; }
+.phone #files:not(.hidden) ~ #toast { bottom: calc(130px + var(--kb)); }
 .phone #auditBox { z-index: 11; } .phone #auditBox .ascroll { touch-action: pan-x pan-y; }
 @media (orientation: portrait) { .phone #favBtn { font-size: 13px; padding: 2px 9px; } }
