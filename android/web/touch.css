@@ -1,0 +1,83 @@
+/* The session page on a phone (touch.js). --top/--bottom/--left/--right: the system bars and camera cutout;
+   --ime: the on-screen keyboard; --kb: everything covering the bottom. */
+:root { --top: 0px; --bottom: 0px; --left: 0px; --right: 0px; --ime: 0px; --kb: 0px; }
+.phone { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; font-size: 15px; overscroll-behavior: none; }
+.phone input { -webkit-user-select: text; user-select: text; }
+.phone button, .phone select, .phone input { min-height: 42px; border-radius: 10px; font-size: 15px; }
+.phone button:hover { border-color: var(--line); } .phone button:active { background: #2a2f3a; }
+
+.phone #stage { display: block; overflow: hidden; touch-action: none; }
+.phone #screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; object-fit: fill; will-change: transform; pointer-events: auto; }
+#tcur { position: fixed; left: 0; top: 0; width: 22px; height: 22px; z-index: 2; pointer-events: none; display: none; will-change: transform; }
+#tcur svg { width: 22px; height: 22px; overflow: visible; fill: #fff; stroke: #000; stroke-width: 1.3; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+#tcur.spin svg { animation: tspin 1s linear infinite; } @keyframes tspin { to { transform: rotate(360deg); } }
+#tripple { position: fixed; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; pointer-events: none; z-index: 2; opacity: 0; box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.5); }
+#tripple.go { animation: trip .35s ease-out; } @keyframes trip { from { opacity: .9; scale: .3; } to { opacity: 0; scale: 1.2; } }
+
+/* ⌨ and ☰: small, see-through, and can be dragged along either side */
+#tbtns { position: fixed; right: calc(var(--right) + 8px); z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+#tbtns.left { right: auto; left: calc(var(--left) + 8px); }
+#tbtns button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 14px; background: rgba(26,29,36,.72); border: 1px solid rgba(255,255,255,.16); }
+#tbtns svg { width: 24px; height: 24px; fill: none; stroke: #e6e8ee; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kbd #tKbd { background: var(--accent); }
+
+/* the toolbar as a sheet */
+#tscrim { position: fixed; inset: 0; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 5; }
+#tscrim.on { opacity: 1; pointer-events: auto; }
+.phone #bar, .phone #bar.show, .phone #bar:hover, .phone #bar:focus-within {
+  top: auto; bottom: 0; left: 50%; width: min(100vw, 640px); max-width: none; max-height: calc(100vh - var(--top) - 24px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y;
+  transform: translate(-50%, 102%); visibility: hidden; transition: transform .18s ease, visibility .18s; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 14px;
+  padding: 14px calc(16px + var(--right)) calc(16px + var(--bottom)) calc(16px + var(--left)); border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; background: var(--panel); z-index: 6; }
+.phone #bar.open { transform: translate(-50%, 0); visibility: visible; }
+.phone #bar > * { flex: none; }
+.thead { display: flex; align-items: center; gap: 10px; }
+.thead .who { flex: 1; min-width: 0; font-size: 16px; } .thead #who { overflow: hidden; text-overflow: ellipsis; }
+.phone #lat { min-width: 0; white-space: nowrap; }
+.tacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.phone .tacts button { background: #242833; white-space: nowrap; padding: 5px 6px; }
+.phone .tacts button.danger { background: var(--bad); }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; }
+.tfield { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.tfield select { width: 100%; background: #12141a; }
+.tchecks { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.phone label.chk { min-height: 40px; gap: 9px; } .phone label.chk input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
+.tkeylist { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.phone .tkeylist button { background: #12141a; font-size: 13.5px; }
+
+/* the special keys above the keyboard, and the box that receives its text */
+#tkeys { position: fixed; left: 0; right: 0; bottom: max(var(--ime), var(--bottom)); height: 46px; display: none; gap: 5px; padding: 4px calc(6px + var(--right)) 4px calc(6px + var(--left)); overflow-x: auto; background: #14161c; border-top: 1px solid var(--line); z-index: 4; touch-action: pan-x; scrollbar-width: none; }
+#tkeys::-webkit-scrollbar { display: none; }
+.kbd #tkeys { display: flex; }
+.phone #tkeys button { flex: none; min-width: 44px; min-height: 0; height: 37px; padding: 0 10px; border-radius: 8px; background: #262a34; font-size: 14px; }
+#tkeys button.once { background: var(--accent); border-color: var(--accent); } #tkeys button.lock { background: var(--warn); border-color: var(--warn); color: #111; }
+#tkb { position: fixed; left: 0; bottom: 0; width: 40px; height: 20px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; pointer-events: none; z-index: -1; }
+
+/* messages and boxes */
+.phone #overlay { padding: calc(16px + var(--top)) 16px calc(16px + max(var(--ime), var(--bottom))); }
+.phone #overlay .box { width: 100%; max-width: 400px; }
+.phone #retryBox { flex-direction: column; } .phone #againBox { display: grid; gap: 8px; }
+.phone #retry, .phone #again { background: var(--accent); border-color: var(--accent); color: #fff; }
+.phone #toast { bottom: calc(14px + var(--kb)); max-width: 92vw; }
+.phone #acts { left: calc(10px + var(--left)); right: calc(10px + var(--right)); bottom: calc(10px + var(--kb)); max-width: 480px; }
+.phone .act .top { flex-wrap: wrap; } .phone .act .top span { white-space: normal; } .phone .act a, .phone .tr a { padding: 8px 6px; }
+.phone .act.ask .top a:first-of-type { background: var(--accent); color: #fff; border-radius: 8px; padding: 8px 16px; }
+#thelp, #task { position: fixed; inset: 0; z-index: 12; display: flex; padding: calc(16px + var(--top)) 16px calc(16px + var(--bottom)); background: rgba(0,0,0,.65); overflow: auto; touch-action: pan-y; }
+.tbox { margin: auto; width: 100%; max-width: 400px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 9px; }
+.tbox h3 { margin: 0 0 4px; font-size: 17px; }
+.trow { display: grid; grid-template-columns: 44% 1fr; gap: 10px; font-size: 14px; line-height: 1.35; } .trow span { color: var(--muted); }
+.tbox > button { margin-top: 6px; background: var(--accent); border-color: var(--accent); }
+
+/* files: the whole screen */
+.phone #files { width: 100%; padding: var(--top) var(--right) max(var(--ime), var(--bottom)) var(--left); background: #14161c; z-index: 8; }
+.phone #files *, .phone #bar * { touch-action: inherit; } .phone #files { touch-action: pan-y; }
+.phone #list, .phone #transfers { overscroll-behavior: contain; }
+.phone .ent { min-height: 50px; padding: 4px 14px; font-size: 15px; } .phone .ent:hover { background: none; } .phone .ent:active { background: #232733; }
+.phone .ent .go { visibility: visible; min-width: 46px; font-size: 16px; }
+.phone .ent.access { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.phone .ent.access button { background: var(--accent); border-color: var(--accent); color: #fff; }
+.phone .chip { padding: 7px 12px; font-size: 14px; max-width: 220px; border-radius: 16px; } .phone .chip .x { padding: 0 6px; font-size: 17px; }
+.phone #places { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; } .phone #places * { touch-action: pan-x; } .phone .chip { flex: none; }
+.phone #filesFoot { font-size: 13px; } .phone #footText a { padding: 8px 4px; }
+.phone #acts { z-index: 9; } .phone #toast { z-index: 10; }
+.phone #auditBox { z-index: 11; } .phone #auditBox .ascroll { touch-action: pan-x pan-y; }
+@media (orientation: portrait) { .phone #favBtn { font-size: 13px; padding: 2px 9px; } }

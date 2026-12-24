@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- versionCode, versionName and debuggable are set by scripts/build-android.js -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.ngskn1.scremote">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- a session goes on in the background (file transfers), with a notification -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- installs its own updates (Android asks each time) -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- optional, allowed by hand in Android's settings: browsing the phone's files in the Files panel -->
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+  <application android:label="SC-Remote" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false"
+      android:requestLegacyExternalStorage="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:largeHeap="true"
+      android:dataExtractionRules="@xml/no_backup" android:fullBackupContent="false">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen"
+        android:windowSoftInputMode="adjustResize|stateHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service android:name=".SessionService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+    <receiver android:name=".InstallReceiver" android:exported="false" />
+  </application>
+</manifest>

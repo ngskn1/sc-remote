@@ -159,6 +159,10 @@
 const R = window.remoteApp;
 const $ = id => document.getElementById(id);
 const video = $('screen');
+// SC-Remote for Android uses this same page: android/web adds a bridge like the desktop's (bridge.js) and the touch
+// controls (touch.js: window.phoneUI), and what differs on a phone is marked "phone" here
+const phone = R.platform === 'android';
+const byFinger = e => phone && e.pointerType === 'touch';          // (touch.js handles fingers; a mouse works as usual)
 const store = (() => { try { return JSON.parse(localStorage.getItem('remote-session-prefs')) || {}; } catch { return {}; } })();
 const q = { fps: store.fps || 30, sharp: store.sharp !== false, codec: store.codec || 'VP8', clip: store.clip !== false, hidePtr: store.hidePtr !== false };
 const savePrefs = () => { try { localStorage.setItem('remote-session-prefs', JSON.stringify(q)); } catch {} };
@@ -330,15 +334,19 @@ async function onControl(c, m) {
       overlay(t(m.reason || 'Disconnected') + (m.by ? ` (${String(m.by).slice(0, 60)})` : ''), '', 'again');
       break;
     case 'display': current = m.i; wantDisplay = m.i; $('display').value = String(m.i); break;
-    case 'clip': if (q.clip) R.clipSet({ kind: m.kind, data: m.kind === 'image' ? toBytes(m.data) : String(m.data) }); break;
+    case 'clip': if (phone && m.kind === 'image') { savePicture(toBytes(m.data)); break; }
+      if (q.clip) R.clipSet({ kind: m.kind, data: m.kind === 'image' ? toBytes(m.data) : String(m.data) }); break;
     // the other PC's pointer: hidden there (or not available), and its shape for this one
     case 'pointer-state':
       ptrHidden = !!m.hidden; video.style.cursor = ptrHidden && CURSORS.has(m.shape) ? m.shape : '';
       $('hidePtr').disabled = !m.available;
       $('hidePtr').parentElement.title = m.available ? t('Hide the other PC\'s pointer: it trails behind in the picture. Your own pointer takes its shape.') : t('Not available on that PC (its desktop doesn\'t allow it)');
       if (!m.available) $('hidePtr').checked = false;
+      if (phone) phoneUI.pointer(ptrHidden, m.shape);
       break;
-    case 'cursor': if (ptrHidden && CURSORS.has(m.kind)) video.style.cursor = m.kind; break;
+    case 'cursor':
+      if (ptrHidden && CURSORS.has(m.kind)) { video.style.cursor = m.kind; if (phone) phoneUI.pointer(true, m.kind); }
+      break;
     case 'pong': rtt = Math.round(performance.now() - m.ts); lastPong = performance.now(); break;
     case 'notice': toast(m.text, 8000); R.log('notice from the other PC: ' + m.text); break;
     case 'audit': showAudit(m.items || []); break;
@@ -456,18 +464,21 @@ function norm(e) {
 }
 let movePending = null;
 video.addEventListener('pointermove', e => {
+  if (byFinger(e)) return;
   const p = norm(e); if (!p) return;
   if (!movePending) requestAnimationFrame(() => { if (movePending) send({ t: 'm', x: movePending.x, y: movePending.y }); movePending = null; });
   movePending = p;
 });
 const BTN = { 0: 1, 1: 2, 2: 3, 3: 8, 4: 9 };
 video.addEventListener('pointerdown', e => {
+  if (byFinger(e)) return;
   const p = norm(e); if (!p || !p.inside) return;
   e.preventDefault(); video.focus(); video.setPointerCapture(e.pointerId);
   send({ t: 'm', x: p.x, y: p.y }); movePending = null;
   send({ t: 'b', b: BTN[e.button], d: 1 });
 });
 video.addEventListener('pointerup', e => {
+  if (byFinger(e)) return;
   const p = norm(e); if (p) send({ t: 'm', x: p.x, y: p.y }); movePending = null;
   send({ t: 'b', b: BTN[e.button], d: 0 });
 });
@@ -493,9 +504,12 @@ const ours = t => t && t.closest && t.closest('#bar, #files, #overlay');
 const MAC = R.platform === 'darwin';
 const mapCode = c => (MAC && c === 'MetaLeft' ? 'ControlLeft' : MAC && c === 'MetaRight' ? 'ControlRight' : c);
 const tapped = new Set();
+// a phone's on-screen keyboard writes text rather than pressing keys (touch.js sends that); a real keyboard connected
+// to the phone reports keys as usual, and its volume and back keys stay the phone's
+const softKey = e => phone && (!e.code || e.code === 'Unidentified' || /^(AudioVolume|Browser|Power)/.test(e.code) || e.key === 'GoBack');
 const isModifier = c => /^(Meta|Control|Shift|Alt|OS)/.test(c);
 addEventListener('keydown', e => {
-  if (ours(e.target) || !token) return;
+  if (ours(e.target) || !token || softKey(e)) return;
   e.preventDefault(); e.stopPropagation();
   if (MAC && (e.code === 'CapsLock' || (e.metaKey && !isModifier(e.code)))) {
     send({ t: 'k', c: e.code, d: 1, r: e.repeat }); send({ t: 'k', c: e.code, d: 0 });
@@ -505,7 +519,7 @@ addEventListener('keydown', e => {
   send({ t: 'k', c: mapCode(e.code), d: 1, r: e.repeat });
 }, true);
 addEventListener('keyup', e => {
-  if (ours(e.target) || !token) return;
+  if (ours(e.target) || !token || softKey(e)) return;
   e.preventDefault(); e.stopPropagation();
   if (MAC && e.code === 'CapsLock') { send({ t: 'k', c: e.code, d: 1 }); send({ t: 'k', c: e.code, d: 0 }); return; }
   if (tapped.delete(e.code)) return;                   // (already released)
@@ -682,11 +696,17 @@ function render() {
   const chips = [];
   // Windows drives (C:, D:…): the way to another drive, since going up stops at a drive's top folder
   for (const r of (d && d.roots) || []) if (/^[A-Za-z]:\\$/.test(r)) chips.push(chip('💽 ' + r.slice(0, 2), r, false));
-  if (!remote && places) for (const [label, p] of [['Desktop', places.desktop], ['Documents', places.documents], ['Downloads', places.downloads]]) if (p) chips.push(chip(t(label), p, false));
+  if (!remote && places) for (const [label, p] of [['Desktop', places.desktop], ['Documents', places.documents], ['Downloads', places.downloads], ['Camera', places.camera], ['Pictures', places.pictures]]) if (p) chips.push(chip(t(label), p, false));
   for (const p of favs) chips.push(chip('★ ' + baseName(p), p, true));
   $('places').replaceChildren(...chips);
   const rows = d ? d.entries.map(en => entryRow(en, d)) : [];
   if (d && !rows.length) { const e = document.createElement('div'); e.className = 'ent'; e.style.color = 'var(--muted)'; e.textContent = t('Empty folder'); rows.push(e); }
+  if (d && d.needAccess) {               // (a phone: Android shows an app other apps' files only once it's allowed to)
+    const e = document.createElement('div'); e.className = 'ent access';
+    const n = document.createElement('span'); n.textContent = t('Android only shows this app its own files here. Allow access to all files to browse this phone, or use Upload to pick files.');
+    const b = document.createElement('button'); b.textContent = t('Allow…'); b.onclick = () => R.askFileAccess();
+    e.append(n, b); rows.unshift(e);
+  }
   $('list').replaceChildren(...rows);
   // the bottom line: where things go
   const ft = $('footText'), fb = $('footBtn');
@@ -700,6 +720,9 @@ function render() {
     line(t('Downloads go to'), dlDir || '…');
     const ch = document.createElement('a'); ch.textContent = t('Change'); ch.onclick = () => { showTab('local'); if (dlDir) openLocal(dlDir); };
     ft.append(ch);
+    fb.textContent = t('Upload…'); fb.onclick = () => $('picker').click();
+  } else if (d && d.needAccess) {
+    if (remoteView) line(t('Uploads go to'), `${remoteView.path} (${hostLabel()})`);
     fb.textContent = t('Upload…'); fb.onclick = () => $('picker').click();
   } else {
     if (remoteView) line(t('Uploads go to'), `${remoteView.path} (${hostLabel()})`);
@@ -895,6 +918,7 @@ async function receiveClipFiles(m) {
   if (!q.clip) return;
   const gen = ++pullGen;
   if (askingGet) askingGet.dismiss();
+  if (phone) return saveClipFiles(m, () => gen !== pullGen);
   if (m.total > CLIP_LIMIT) {
     const q = askingGet = askCard(t('📋 {0} was copied on {1}. That is large: copy it here so it can be pasted?', describe(m), hostLabel()), t('Copy'));
     const yes = await q.answer;
@@ -907,6 +931,37 @@ async function receiveClipFiles(m) {
     await R.clipSet({ kind: 'files', paths });
     a.done(t('📋 Ready: press Ctrl+V here to paste {0}', describe(m)));
   } catch (e) { e.message === 'cancelled' ? a.fail(t('Copy cancelled')) : a.fail(t('Copy failed: ') + e.message); }
+}
+
+// A phone's clipboard can't hold files: offer to save what was copied on the PC into the download folder
+async function saveClipFiles(m, stale) {
+  const q = askingGet = askCard(t('📋 {0} was copied on {1}. Save it to this phone?', describe(m), hostLabel()), t('Save'));
+  const yes = await q.answer;
+  if (askingGet === q) askingGet = null;
+  if (!yes || stale()) return;
+  await loadFilePrefs();
+  const a = activity(t('⬇ Downloading {0}…', describe(m)));
+  try {
+    const names = await R.fsUnique(dlDir, m.roots);
+    await pullItems(m, a, () => false, dlDir, names);
+    a.done(t('⬇ Downloaded {0} to {1}', describe({ ...m, roots: names }), dlDir));
+  } catch (e) { e.message === 'cancelled' ? a.fail(t('Download cancelled')) : a.fail(t('Download failed: ') + e.message); }
+}
+async function savePicture(png) {
+  if (!q.clip) return;
+  pullGen++;
+  if (askingGet) askingGet.dismiss();
+  const c = askingGet = askCard(t('📋 A picture was copied on {0}. Save it to this phone?', hostLabel()), t('Save'));
+  const yes = await c.answer;
+  if (askingGet === c) askingGet = null;
+  if (!yes) return;
+  await loadFilePrefs();
+  try {
+    const f = await R.fsOpenWrite(dlDir, 'clipboard.png');
+    for (let i = 0; i < png.length; i += CHUNK) await R.fsWrite(f.handle, png.subarray(i, i + CHUNK));
+    await R.fsClose(f.handle);
+    toast(t('Downloaded to ') + f.path);
+  } catch (e) { toast(t('Download failed: ') + e.message); }
 }
 
 // Files panel: upload into the folder that's open there

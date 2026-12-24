@@ -63,10 +63,10 @@ function onControl(conn) {
     greeted = true;
     // caps.bound: sign-ins are tied to this connection; caps.proof: this PC proves it knows the password too;
     // caps.pake + pake: this PC's half of the SRP sign-in (see remote/srp.js); caps.sas: real Ctrl+Alt+Del
-    // (the agent on Windows)
+    // (the agent on Windows); caps.text: types characters as sent (phones); caps.pause: can hold the picture
     if (cfg.mode !== 'lab') {
       pake = await R.pakeStart();
-      conn.send({ t: 'hello', v: 5, salt: cfg.salt, nonce, name: cfg.name, os: cfg.os, caps: { bound: true, proof: true, pake: !!pake, sas: !!cfg.agent }, ...(pake ? { pake: pake.B } : {}) });
+      conn.send({ t: 'hello', v: 5, salt: cfg.salt, nonce, name: cfg.name, os: cfg.os, caps: { bound: true, proof: true, pake: !!pake, sas: !!cfg.agent, text: true, pause: true }, ...(pake ? { pake: pake.B } : {}) });
       return;
     }
     // lab: prove this PC's identity, bound to this exact encrypted connection
@@ -106,7 +106,7 @@ function onControl(conn) {
     session.seen = Date.now();
     switch (msg.t) {
       case 'leave': endSession(); break;           // the controller closed its window
-      case 'm': case 'b': case 'w': case 'k': case 'release': R.input(msg); break;
+      case 'm': case 'b': case 'w': case 'k': case 'text': case 'release': R.input(msg); break;
       case 'ping': conn.send({ t: 'pong', ts: msg.ts }); break;
       case 'sas': R.sas(); break;
       case 'audit-get':          // lab admins can read this PC's connection log
@@ -135,6 +135,10 @@ function onControl(conn) {
       case 'display': switchDisplay(msg.i).catch(e => conn.send({ t: 'notice', text: 'Could not switch screen: ' + e.message })); break;
       case 'quality': applyQuality(msg).catch(() => {}); break;
       case 'pointer': setPointer(!!msg.hide); break;
+      case 'pause':             // a phone put the app in the background: no picture until it's back (saves its data)
+        session.paused = !!msg.on;
+        if (session.call && session.call.peerConnection) encoding(session.call.peerConnection);
+        break;
     }
   });
   conn.on('close', () => { clearTimeout(timeout); settled(); if (session && session.conn === conn) endSession(); });
@@ -226,6 +230,7 @@ async function encoding(pc) {
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = (q.sharp ? 12000 : 6000) * 1000;
     p.encodings[0].maxFramerate = q.fps;
+    p.encodings[0].active = !session.paused;
     p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high';
     // sharp: keep text crisp and drop frames when the network is tight; smooth: keep moving, blur first
     p.degradationPreference = q.sharp ? 'maintain-resolution' : 'maintain-framerate';

@@ -1,0 +1,64 @@
+# SC-Remote for Android: builds the app and runs it on an emulator, controlling a Linux PC (test/android/emulator.mjs).
+name: Android test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 30]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --ignore-scripts && npm run assets
+      - run: node test/android/srp.mjs
+      - run: node scripts/build-android.js --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.api }}
+          path: dist-remote/SC-Remote-debug.apk
+      - name: The PC's side
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xterm xclip xdotool python3-xlib libx11-dev libxfixes-dev libxcursor-dev libxi-dev
+          node node_modules/electron/install.js && npm run linux-bin
+      - name: An emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          M="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          (yes || true) | "$M/sdkmanager" --install "$I" emulator platform-tools >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$M/avdmanager" create avd -n phone -k "$I" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >"$HOME/emulator.txt" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$HOME/emulator.txt"; exit 1; }
+          sleep 15
+      - name: Test
+        env:
+          OUT: /tmp/out
+        run: node test/android/emulator.mjs dist-remote/SC-Remote-debug.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.api }}
+          path: |
+            /tmp/out/shots
+            /tmp/out/logcat.txt
+            /tmp/out/agent.txt

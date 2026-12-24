@@ -122,6 +122,12 @@ class Injector {
     else this.send(`K ${k.scan} ${k.ext ? 1 : 0} ${k.vk} ${down ? 1 : 0}`);
   }
 
+  // Type characters (from a phone's keyboard): they come out as sent, whatever this PC's keyboard layout is.
+  text(s) {
+    s = String(s).slice(0, 4000);
+    if (s) this.send('T ' + Buffer.from(s, 'utf8').toString('hex'));
+  }
+
   // Perform a file drag-and-drop on this PC: press inside the drag-source window at (sx,sy), then — while
   // the app is blocked running the native drag — the helper alone moves to (dx,dy) and releases.
   // beforeRelease runs the native drag (it blocks until the drop happens).

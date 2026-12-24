@@ -112,6 +112,19 @@ static class Input {
     if (dy != 0) Send(Mouse(0x0800, unchecked((uint)(-dy * 120)), 0, 0));
     if (dx != 0) Send(Mouse(0x1000, unchecked((uint)(dx * 120)), 0, 0));
   }
+  static void Unit(ushort wVk, ushort wScan, uint flags) {
+    Native.INPUT i = new Native.INPUT(); i.type = 1; i.u.ki.wVk = wVk; i.u.ki.wScan = wScan; i.u.ki.dwFlags = flags; Send(i);
+  }
+  // text (UTF-8 as hex) from a phone's keyboard, typed as characters: the keyboard layout here doesn't matter
+  public static void Text(string hex) {
+    byte[] b = new byte[hex.Length / 2];
+    for (int n = 0; n < b.Length; n++) b[n] = Convert.ToByte(hex.Substring(n * 2, 2), 16);
+    foreach (char c in System.Text.Encoding.UTF8.GetString(b)) {
+      ushort vk = c == '\n' || c == '\r' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : c == '\b' ? (ushort)0x08 : (ushort)0;
+      if (vk != 0) { Unit(vk, 0, 0); Unit(vk, 0, 0x0002); }
+      else if (c >= ' ') { Unit(0, c, 0x0004); Unit(0, c, 0x0004 | 0x0002); }      // KEYEVENTF_UNICODE
+    }
+  }
   public static void Key(int scan, bool ext, int vk, bool down) {
     Native.INPUT i = new Native.INPUT(); i.type = 1;
     if (vk != 0) { i.u.ki.wVk = (ushort)vk; i.u.ki.dwFlags = down ? 0u : 0x0002u; }
@@ -270,6 +283,7 @@ static class Program {
             case "B": Input.Button(int.Parse(p[1]), p[2] == "1"); break;
             case "W": Input.Wheel(int.Parse(p[1]), int.Parse(p[2])); break;
             case "S": Thread.Sleep(Math.Min(int.Parse(p[1]), 5000)); break;
+            case "T": Input.Text(p[1]); break;
             case "K": Input.Key(int.Parse(p[1]), p[2] == "1", int.Parse(p[3]), p[4] == "1"); break;
             case "SAS": Input.Sas(); break;
           }

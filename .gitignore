@@ -11,3 +11,7 @@ build/sc-remote/update.json
 *.key
 !build/sc-remote/update-public.pem
 build/linux-bin/
+# Android app: build output; the certificate is public (its key is the release key)
+build/android/
+!android/signing-cert.pem
+*.jks

@@ -1223,6 +1223,7 @@ module.exports = function setupRemote({ readAppSettings, writeAppSettings, appDi
     } else if (ev.t === 'b') injector.button(ev.b, !!ev.d);
     else if (ev.t === 'w') injector.wheel(ev.dx || 0, ev.dy || 0);
     else if (ev.t === 'k') injector.key(String(ev.c), !!ev.d, !!ev.r);
+    else if (ev.t === 'text') injector.text(ev.s);
     else if (ev.t === 'release') injector.releaseAll();
   });
 

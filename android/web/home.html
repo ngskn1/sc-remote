@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SC-Remote</title>
+<script src="i18n.js"></script>
+<script src="bridge.js"></script>
+<style>
+  :root { --bg: #111318; --panel: #1a1d24; --line: #2a2e38; --text: #e6e8ee; --muted: #9aa0b0; --accent: #5b8cff; --ok: #3ecf8e; --bad: #ff6b6b;
+          --top: 0px; --bottom: 0px; --left: 0px; --right: 0px; --ime: 0px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  main { max-width: 620px; margin: 0 auto; display: grid; gap: 22px;
+         padding: calc(18px + var(--top)) calc(16px + var(--right)) calc(24px + max(var(--bottom), var(--ime))) calc(16px + var(--left)); }
+  h1 { font-size: 24px; margin: 0; } h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
+  button, input, select { font: inherit; color: var(--text); min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #12141a; padding: 8px 14px; width: 100%; }
+  button { background: #242833; } button:active { filter: brightness(1.25); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; } button:disabled { opacity: .55; }
+  input { -webkit-user-select: text; user-select: text; } input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hidden { display: none !important; }
+  #saved { display: grid; gap: 10px; }
+  .pc { display: flex; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+  .pc button { border: 0; border-radius: 0; background: none; min-height: 66px; }
+  .pc .go { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; text-align: left; padding: 10px 16px; }
+  .pc b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pc small { color: var(--muted); font: 13px ui-monospace, monospace; letter-spacing: .5px; }
+  .pc .del { width: 54px; flex: none; color: var(--muted); font-size: 18px; } .pc .del.sure { width: auto; color: var(--bad); font-size: 15px; font-weight: 600; }
+  form { display: grid; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .f { display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
+  #cid { font: 600 22px ui-monospace, monospace; letter-spacing: 1.5px; } .pw { position: relative; } .pw input { padding-right: 54px; }
+  .pw button { position: absolute; right: 0; top: 0; width: 52px; background: none; border: 0; display: grid; place-items: center; }
+  .pw svg { width: 22px; fill: none; stroke: var(--muted); stroke-width: 1.8; } .pw button.on svg { stroke: var(--accent); }
+  .chk { display: flex; gap: 11px; align-items: center; font-size: 15px; } .chk input { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); flex: none; }
+  .msg { color: var(--bad); font-size: 15px; } .msg:empty { display: none; } .note { color: var(--muted); font-size: 14px; margin: 0; }
+  #upd { border: 1px solid var(--accent); background: rgba(91,140,255,.09); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+  #upd.ok { border-color: var(--ok); background: rgba(62,207,142,.09); } #upd.bad { border-color: var(--bad); background: rgba(255,107,107,.09); }
+  #upd .t { display: flex; gap: 8px; align-items: start; } #upd .t span { flex: 1; } #upd .x { width: 40px; min-height: 32px; background: none; border: 0; padding: 0; color: var(--muted); }
+  #upd progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  footer { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
+  footer button { background: none; border: 0; color: var(--accent); text-align: left; padding: 8px 0; min-height: 44px; font-size: 15px; }
+  footer label { display: flex; align-items: center; gap: 12px; } footer select { width: auto; min-height: 42px; background: var(--panel); }
+</style>
+</head>
+<body>
+<main>
+  <h1>SC-Remote</h1>
+  <div id="upd" class="hidden"><div class="t"><span id="updText"></span><button id="updClose" class="x hidden" aria-label="Close">✕</button></div><progress id="updBar" class="hidden"></progress><button id="updBtn" class="primary hidden"></button></div>
+  <section id="savedSec" class="hidden"><h2>Your PCs</h2><div id="saved"></div></section>
+  <section>
+    <h2>Connect to a PC</h2>
+    <form id="form" autocomplete="off">
+      <label class="f"><span>ID</span><input id="cid" placeholder="123 456 789" inputmode="numeric" maxlength="11" autocomplete="off"></label>
+      <div class="f"><label for="cpw">Password</label><div class="pw"><input type="password" id="cpw" autocomplete="off" autocapitalize="none" enterkeyhint="go"><button type="button" id="eye" aria-label="Show the password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg></button></div></div>
+      <label class="f"><span>Name (optional)</span><input id="cname" placeholder="e.g. Home PC" maxlength="40" enterkeyhint="go"></label>
+      <label class="chk"><input type="checkbox" id="remember" checked> <span>Remember this PC</span></label>
+      <div class="msg" id="cmsg"></div>
+      <button class="primary" id="connect">Connect</button>
+    </form>
+    <p class="note" style="margin-top:10px">The ID and password are on that PC, in SC-Remote or ScreenShare. Passwords are stored encrypted on this phone.</p>
+  </section>
+  <footer>
+    <span id="ver"></span>
+    <button id="updCheck">Check for updates</button>
+    <button id="feedback" class="hidden">Report a problem or send feedback</button>
+    <label><span>Language</span><select id="lang"><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label>
+  </footer>
+</main>
+<script>
+'use strict';
+const R = window.remoteApp, $ = id => document.getElementById(id);
+const fmtId = id => String(id).replace(/(\d{3})(?=\d)/g, '$1 ');
+const say = text => { $('cmsg').textContent = text; };
+R.phone.onInsets(i => {
+  for (const k of ['top', 'bottom', 'left', 'right', 'ime']) document.documentElement.style.setProperty('--' + k, (i[k] || 0) + 'px');
+  if (i.ime && document.activeElement && document.activeElement.tagName === 'INPUT') setTimeout(() => document.activeElement.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+});
+
+async function renderSaved() {
+  const list = await R.saved();
+  $('savedSec').classList.toggle('hidden', !list.length);
+  $('saved').replaceChildren(...list.map(pc => {
+    const row = document.createElement('div'); row.className = 'pc';
+    const go = document.createElement('button'); go.className = 'go';
+    const b = document.createElement('b'); b.textContent = pc.name; const s = document.createElement('small'); s.textContent = fmtId(pc.id);
+    go.append(b, s); go.onclick = () => connect({ id: pc.id, name: pc.name });
+    // ✕ asks once before forgetting
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.setAttribute('aria-label', t('Forget'));
+    del.onclick = async () => {
+      if (!del.classList.contains('sure')) { del.classList.add('sure'); del.textContent = t('Forget'); setTimeout(() => { del.classList.remove('sure'); del.textContent = '✕'; }, 3000); return; }
+      await R.forget(pc.id); renderSaved();
+    };
+    row.append(go, del); return row;
+  }));
+}
+async function connect(o) { say(''); try { await R.connect(o); } catch (e) { say(t(e.message)); } }
+$('form').onsubmit = e => { e.preventDefault(); connect({ id: $('cid').value, password: $('cpw').value, name: $('cname').value.trim(), remember: $('remember').checked }); };
+$('cid').oninput = () => { $('cid').value = fmtId($('cid').value.replace(/\D/g, '').slice(0, 9)); };
+$('eye').onclick = () => { const show = $('cpw').type === 'password'; $('cpw').type = show ? 'text' : 'password'; $('eye').classList.toggle('on', show); };
+
+function renderUpdate(u) {
+  if (!u) return;
+  let text = '', cls = '', label = '';
+  if (u.state === 'available') { text = t('A new version of {0} is available: {1}.', 'SC-Remote', u.version); label = t('Update'); }
+  else if (u.state === 'installing') text = u.step === 'installing' ? t('Android asks you to confirm the installation.') : t('Downloading version {0}…', u.version);
+  else if (u.state === 'permission') { text = t('To update by itself, SC-Remote needs your permission to install apps. Allow it in the screen that opens, then come back.'); label = t('Allow…'); }
+  else if (u.state === 'failed') { cls = 'bad'; text = t('The update failed: {0}', t(u.error || 'unknown error')); label = u.version ? t('Try again') : ''; }
+  else if (u.state === 'updated') { cls = 'ok'; text = t('{0} was updated to version {1}.', 'SC-Remote', u.current); }
+  $('upd').className = cls + (text ? '' : ' hidden'); $('updText').textContent = text;
+  $('updBtn').textContent = label; $('updBtn').classList.toggle('hidden', !label);
+  const loading = u.state === 'installing' && u.step !== 'installing';
+  $('updBar').classList.toggle('hidden', !loading); if (loading) { if (u.progress > 0) $('updBar').value = u.progress; else $('updBar').removeAttribute('value'); }
+  $('updClose').classList.toggle('hidden', !['updated', 'failed'].includes(u.state));
+}
+R.onUpdate(renderUpdate);
+$('updBtn').onclick = () => R.updateInstall();
+$('updClose').onclick = async () => renderUpdate(await R.updateDismiss());
+let back = null;
+$('updCheck').onclick = async () => {
+  const b = $('updCheck'); clearTimeout(back); b.disabled = true; b.textContent = t('Checking for updates…');
+  const r = await R.updateCheck().catch(() => ({ ok: false }));
+  if (r.upd) renderUpdate(r.upd);
+  b.disabled = false; b.textContent = !r.ok ? t('Could not check for updates (no connection?)') : r.upd.state === 'available' ? t('Version {0} is available', r.upd.version) : t('You have the latest version');
+  back = setTimeout(() => { b.textContent = t('Check for updates'); }, 8000);
+};
+$('feedback').onclick = () => R.openFeedback();
+
+(async () => {
+  const info = await R.appInfo();
+  I18N.setLang(info.lang); I18N.translatePage();
+  $('lang').value = info.lang; $('lang').onchange = async () => { await R.setLang($('lang').value); location.reload(); };
+  $('ver').textContent = `SC-Remote ${info.version} · Android`;
+  if (info.feedback) $('feedback').classList.remove('hidden');
+  R.phone.insets(); R.phone.session(false, '');
+  await renderSaved();
+  renderUpdate(await R.updateInfo());
+  document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>

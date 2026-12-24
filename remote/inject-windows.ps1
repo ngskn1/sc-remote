@@ -5,6 +5,7 @@
 #   B btn 1|0        press/release button (1 left, 2 middle, 3 right, 8 back, 9 forward)
 #   W dx dy          scroll dx/dy notches (dy > 0 = down, dx > 0 = right)
 #   K scan ext vk 1|0  press/release a key by scan code (ext = E0 flag); vk is used instead when not 0
+#   T hex            type text (UTF-8, as hex), whatever the keyboard layout
 #   S ms             pause (used to script a drag-and-drop while the app is busy running it)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
@@ -60,6 +61,18 @@ public static class ScreenShareInput {
     else { i.u.ki.wScan = (ushort)scan; i.u.ki.dwFlags = 0x0008u | (ext ? 0x0001u : 0u) | (down ? 0u : 0x0002u); }
     Send(i);
   }
+  static void Unit(ushort wVk, ushort wScan, uint flags) {
+    INPUT i = new INPUT(); i.type = 1; i.u.ki.wVk = wVk; i.u.ki.wScan = wScan; i.u.ki.dwFlags = flags; Send(i);
+  }
+  public static void Text(string hex) {
+    byte[] b = new byte[hex.Length / 2];
+    for (int n = 0; n < b.Length; n++) b[n] = Convert.ToByte(hex.Substring(n * 2, 2), 16);
+    foreach (char c in System.Text.Encoding.UTF8.GetString(b)) {
+      ushort vk = c == '\n' || c == '\r' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : c == '\b' ? (ushort)0x08 : (ushort)0;
+      if (vk != 0) { Unit(vk, 0, 0); Unit(vk, 0, 0x0002); }
+      else if (c >= ' ') { Unit(0, c, 0x0004); Unit(0, c, 0x0004 | 0x0002); }      // KEYEVENTF_UNICODE
+    }
+  }
 }
 "@
 [ScreenShareInput]::Init()
@@ -74,6 +87,7 @@ while ($true) {
       'M' { [ScreenShareInput]::Move([int]$p[1], [int]$p[2]) }
       'B' { $down = ($p[2] -eq '1'); [ScreenShareInput]::Button([int]$p[1], $down) }
       'W' { [ScreenShareInput]::Wheel([int]$p[1], [int]$p[2]) }
+      'T' { [ScreenShareInput]::Text($p[1]) }
       'S' { Start-Sleep -Milliseconds ([Math]::Min([int]$p[1], 5000)) }
       'K' { $ext = ($p[2] -eq '1'); $down = ($p[4] -eq '1'); [ScreenShareInput]::Key([int]$p[1], $ext, [int]$p[3], $down) }
     }
