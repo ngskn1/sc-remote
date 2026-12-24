@@ -2,6 +2,8 @@
 //   node scripts/build-android.js            dist-remote/SC-Remote-<version>.apk, signed with the release key
 //                                            (SC_REMOTE_UPDATE_KEY or SC_REMOTE_UPDATE_KEY_FILE, as in release-remote.js)
 //   node scripts/build-android.js --debug    dist-remote/SC-Remote-debug.apk, for tests: any key, and its pages can be inspected
+//   node scripts/build-android.js --test-key dist-remote/SC-Remote-test.apk: like the real one, but signed with a throwaway
+//                                            key, to try on a phone (uninstall it before installing a released version)
 // Needs a JDK (17+) and ANDROID_HOME with a platform (35+) and build-tools (GitHub's runners have them).
 //
 // Android only installs an update over an app signed with the same key and certificate, so android/signing-cert.pem
@@ -13,7 +15,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { writeWeb } = require('./android-web');
 
-const root = path.join(__dirname, '..'), debug = process.argv.includes('--debug');
+const root = path.join(__dirname, '..'), debug = process.argv.includes('--debug'), testKey = debug || process.argv.includes('--test-key');
 const VERSION = process.env.SC_ANDROID_VERSION || require('../build/sc-remote/release.json').version;
 const MIN = 26, TARGET = 35;
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
@@ -42,11 +44,11 @@ tool('d8', debug ? '--debug' : '--release', '--min-api', String(MIN), '--lib', j
 execFileSync('zip', ['-q', '-j', at('app.apk'), at('dex', 'classes.dex')], { stdio: 'inherit' });
 tool('zipalign', '-f', '-p', '4', at('app.apk'), at('aligned.apk'));
 
-const dist = path.join(root, 'dist-remote'), apk = path.join(dist, debug ? 'SC-Remote-debug.apk' : `SC-Remote-${VERSION}.apk`);
+const dist = path.join(root, 'dist-remote'), apk = path.join(dist, debug ? 'SC-Remote-debug.apk' : testKey ? 'SC-Remote-test.apk' : `SC-Remote-${VERSION}.apk`);
 fs.mkdirSync(dist, { recursive: true });
-if (debug) {
+if (testKey) {
   const ks = process.env.SC_ANDROID_DEBUG_KEYSTORE || at('debug.jks');
-  if (!fs.existsSync(ks)) run('keytool', '-genkeypair', '-keystore', ks, '-storepass', 'android', '-alias', 'debug', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=debug');
+  if (!fs.existsSync(ks)) run('keytool', '-genkeypair', '-keystore', ks, '-storepass', 'android', '-alias', 'debug', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=SC-Remote test');
   tool('apksigner', 'sign', '--ks', ks, '--ks-pass', 'pass:android', '--out', apk, at('aligned.apk'));
 } else {
   let pem = process.env.SC_REMOTE_UPDATE_KEY || '';

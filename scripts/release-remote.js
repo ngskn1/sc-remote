@@ -32,6 +32,7 @@ const FILES = {
   win32: `SC-Remote-Setup-${VERSION}.exe`,
   darwin: `SC-Remote-${VERSION}-mac.dmg`,
   linux: 'SC-Remote-x86_64.AppImage',
+  android: `SC-Remote-${VERSION}.apk`,
 };
 const required = (process.env.RELEASE_REQUIRE || 'win32').split(',').map(s => s.trim()).filter(Boolean);
 const assets = {};
@@ -68,9 +69,9 @@ for (const [k, a] of Object.entries(assets)) console.log(`  ${k.padEnd(6)} ${a.f
 
 if (publish) {
   const gh = (...a) => execFileSync('gh', a, { stdio: 'inherit', cwd: root });
-  const list = [['Windows', 'win32'], ['Mac', 'darwin'], ['Linux', 'linux']].filter(([, k]) => assets[k]);
+  const list = [['Windows', 'win32'], ['Mac', 'darwin'], ['Linux', 'linux'], ['Android', 'android']].filter(([, k]) => assets[k]);
   const notes = [manifest.notes,
-    '**Windows:** ' + `\`${FILES.win32}\`` + (assets.darwin ? ' · **Mac:** ' + `\`${FILES.darwin}\`` : '') + (assets.linux ? ' · **Linux:** ' + `\`${FILES.linux}\`` : ''),
+    '**Windows:** ' + `\`${FILES.win32}\`` + (assets.darwin ? ' · **Mac:** ' + `\`${FILES.darwin}\`` : '') + (assets.linux ? ' · **Linux:** ' + `\`${FILES.linux}\`` : '') + (assets.android ? ' · **Android:** ' + `\`${FILES.android}\`` : ''),
     'Computadores com o SC-Remote 1.3 ou mais novo atualizam pelo próprio programa (Este computador › Reiniciar e atualizar). No Mac, o aviso abre esta página. Guia: windows/GUIDE.md.',
     'PCs with SC-Remote 1.3 or newer update from the app itself (This computer › Restart and update). On a Mac, the notice opens this page. Guide: windows/GUIDE.md.',
   ].filter(Boolean).join('\n\n');

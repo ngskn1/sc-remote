@@ -4,8 +4,8 @@ This is the same screen sharing as `screenshare.html`, plus **game audio without
 
 | File | Platform | How to run |
 |---|---|---|
-| `ScreenShare-2.6.3-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
-| `ScreenShare-2.6.3.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.6.3.AppImage`, then `./ScreenShare-2.6.3.AppImage` |
+| `ScreenShare-2.7.0-portable.exe` | Windows 10/11 x64 | Double-click it. Nothing is installed. |
+| `ScreenShare-2.7.0.AppImage` | Linux x64 | Run `chmod +x ScreenShare-2.7.0.AppImage`, then `./ScreenShare-2.7.0.AppImage` |
 
 Everything in the browser version works here too: a fixed room code, saved friends, wait-for-host and auto-rejoin, and changing any setting, the audio source or the shared window while live. See `README.md` next to `screenshare.html`.
 
@@ -13,7 +13,9 @@ Everything in the browser version works here too: a fixed room code, saved frien
 
 Settings are saved in a `ScreenShare-data` folder next to the executable. Keep the two together on a USB stick and your settings travel with them.
 
-**New in 2.6.3:** Linux: Hide its pointer also works over terminals and other GTK 3 programs.
+**New in 2.7.0:** remote desktop: works with SC-Remote for Android, which controls this PC from a phone: it types the text sent by the phone's keyboard (accents included, whatever the keyboard layout here) and pauses the picture while the phone's app is in the background.
+
+**2.6.3:** Linux: Hide its pointer also works over terminals and other GTK 3 programs.
 
 **2.6.2:** remote desktop: **Hide its pointer** (session toolbar, on by default): the other PC's pointer no longer shows in the picture, where it trails behind; your own pointer takes its shape. Linux PCs need an X11 desktop for it (not Wayland).
 
@@ -151,7 +153,7 @@ The session window:
 
 **Windows** shows a "Windows protected your PC" warning because the exe isn't code-signed. Click **More info → Run anyway**. A portable exe unpacks itself on every start, so it takes a few seconds to open.
 
-**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.6.3.AppImage --appimage-extract-and-run`.
+**Linux:** AppImages need FUSE 2. On Debian 12, run `sudo apt install libfuse2`. Without it, run the app with `./ScreenShare-2.7.0.AppImage --appimage-extract-and-run`.
 
 ## Build from source
 
@@ -164,6 +166,7 @@ npm run dist                   # dist/ScreenShare-*-portable.exe and dist/Screen
 npm run dist:remote            # SC-Remote: dist-remote/SC-Remote-Setup-*.exe
 npm run dist:remote-linux      # SC-Remote: dist-remote/SC-Remote-x86_64.AppImage
 npm run dist:remote-mac        # SC-Remote: dist-remote/SC-Remote-*-mac.dmg (on a Mac only)
+node scripts/build-android.js  # SC-Remote for Android: dist-remote/SC-Remote-*.apk (needs the Android SDK; --test-key without the release key)
 SCREENSHARE_EDITION=remote npm start   # run it in development (add --agent to run the background agent)
 npm run dist:lab               # the paused key-based lab edition
 ```
@@ -182,6 +185,7 @@ Files:
 - `app/remote-host.html` (hidden host engine), `app/remote.html` (settings + connect) and `app/remote-session.html` (the control window).
 - Lab edition: `remote/lab.js` (keys, the signed lab policy, PC identities, audit log), `app/lab.html` (member/admin window), `app/lab-prompt.html` (the on-screen bar and the consent prompt), `build/lab.config.js` + `build/lab-installer.nsh` (lab installer, paused), `server/` (optional self-hosted connection server).
 - SC-Remote (icon: put a 256×256 PNG at `build/sc-remote/icon.png` and replace `app/icon-tray.png`; Portuguese/English texts in `app/i18n.js`): `windows/Service.cs` (the Windows service: starts the agent in the screen's session as the system account; its settings window; installer commands), `windows/Helper.cs` (input and capture on the sign-in/lock/UAC desktop, Ctrl+Alt+Del), `build/remote.config.js` + `build/remote-installer.nsh` (installer), `build/sc-remote/release.json` (version, repository), `remote/update.js` + `scripts/release-remote.js` (signed update manifests), `windows/GUIDE.md`.
+- SC-Remote for Android: `android/src` (the native shell: files, clipboard, saved passwords, background session, updates), `android/web` (`touch.js`: gestures and keyboard; `bridge.js`: the desktop's `remoteApp`, for a phone; `home.html`), `scripts/android-web.js` (adds them to `app/remote-session.html`, which both share), `scripts/build-android.js`; tests: `test/android` (pages in Chromium, the app on an emulator).
 
 ## Releasing SC-Remote
 

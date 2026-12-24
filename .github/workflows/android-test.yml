@@ -34,6 +34,11 @@ jobs:
         with:
           name: apk-${{ matrix.api }}
           path: dist-remote/SC-Remote-debug.apk
+      - name: A build to try on a phone (as text in this log)
+        if: matrix.api == 36
+        run: |
+          node scripts/build-android.js --test-key
+          sha256sum dist-remote/SC-Remote-test.apk; echo "APK-BEGIN"; base64 -w 2000 dist-remote/SC-Remote-test.apk; echo "APK-END"
       - name: The PC's side
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xterm xclip xdotool python3-xlib imagemagick libx11-dev libxfixes-dev libxcursor-dev libxi-dev
@@ -43,7 +48,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           M="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
-          (yes || true) | "$M/sdkmanager" --install "$I" emulator platform-tools >/dev/null
+          for n in 1 2 3; do (yes || true) | "$M/sdkmanager" --install "$I" emulator platform-tools >/dev/null && [ -x "$ANDROID_HOME/emulator/emulator" ] && break; sleep 5; done
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$M/avdmanager" create avd -n phone -k "$I" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >"$HOME/emulator.txt" 2>&1 &

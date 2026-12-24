@@ -1,6 +1,6 @@
 # SC-Remote: guide
 
-SC-Remote is the remote-desktop-only edition of ScreenShare, for the group's Windows PCs, with a Mac app that connects to them and a Linux app (section 7). It works like AnyDesk:
+SC-Remote is the remote-desktop-only edition of ScreenShare, for the group's Windows PCs, with a Mac app and an Android app that connect to them and a Linux app (sections 7 and 8). It works like AnyDesk:
 
 - **Each PC has a 9-digit ID and its own password.** Anyone with both can control that PC.
 - **It's reachable from the moment the PC starts,** before anyone signs in. You can use the sign-in screen, the lock screen and administrator (UAC) prompts, and send a real Ctrl+Alt+Del.
@@ -8,11 +8,12 @@ SC-Remote is the remote-desktop-only edition of ScreenShare, for the group's Win
 
 | File | What it is |
 |---|---|
-| `SC-Remote-Setup-1.5.8.exe` | Windows 10/11 installer: the app, plus the background service that makes the PC reachable. |
-| `SC-Remote-1.5.8-mac.dmg` | Mac (Intel and Apple Silicon, macOS 12 or newer): connects to other PCs. The Mac itself can't be controlled. |
+| `SC-Remote-Setup-1.6.0.exe` | Windows 10/11 installer: the app, plus the background service that makes the PC reachable. |
+| `SC-Remote-1.6.0-mac.dmg` | Mac (Intel and Apple Silicon, macOS 12 or newer): connects to other PCs. The Mac itself can't be controlled. |
 | `SC-Remote-x86_64.AppImage` | Linux (64-bit): connects to other PCs, and can be controlled while someone is signed in. |
+| `SC-Remote-1.6.0.apk` | Android phones and tablets: connects to other PCs. The phone itself can't be controlled. |
 
-All three are on [the Releases page](https://github.com/ngskn1/sc-remote/releases/latest), always in their newest version.
+All of them are on [the Releases page](https://github.com/ngskn1/sc-remote/releases/latest), always in their newest version.
 | `ScreenShare-2.5.0-portable.exe` / `ScreenShare-2.5.0.AppImage` | The full ScreenShare (streaming + remote desktop). Use 2.5.0 or newer to connect to these PCs, e.g. from Linux. (2.3 and 2.4 still connect to an updated PC, with the older, weaker sign-in.) |
 
 ## 1. Install on a lab PC
@@ -37,7 +38,7 @@ The installer also does the following:
 
 **PCs you only connect from** (your own laptop, say) use the same installer. Untick **Allow remote access to this PC** and click Save. The service then stays idle and nobody can connect to that PC.
 
-**Silent install** (`SC-Remote-Setup-1.5.8.exe /S`) skips the settings window, and remote access stays off. To set it up later, open the app on that PC and click **Configurar o acesso remoto…** (Set up remote access…).
+**Silent install** (`SC-Remote-Setup-1.6.0.exe /S`) skips the settings window, and remote access stays off. To set it up later, open the app on that PC and click **Configurar o acesso remoto…** (Set up remote access…).
 
 ## 2. Connecting
 
@@ -144,7 +145,7 @@ If any step fails, send me the logs from section 5.
 
 ### On a Mac (connects only)
 
-1. Download `SC-Remote-1.5.8-mac.dmg`, open it and drag **SC-Remote** into **Applications**.
+1. Download `SC-Remote-1.6.0-mac.dmg`, open it and drag **SC-Remote** into **Applications**.
 2. Open SC-Remote. The first time, macOS refuses ("Apple could not verify…"), because the app isn't registered with Apple (that costs US$99 a year). Click **Done**, then go to **System Settings › Privacy & Security**, scroll down to the message about SC-Remote and click **Open Anyway**. Confirm with your Mac's password. From then on it opens normally.
    - On macOS 14 or older you can instead Control-click SC-Remote in Applications and choose **Open**.
    - If macOS says the app "is damaged", run this once in Terminal and open it again: `xattr -dr com.apple.quarantine /Applications/SC-Remote.app`
@@ -166,3 +167,50 @@ If any step fails, send me the logs from section 5.
 Being controlled works while someone is signed in, in an X11 session (on Linux Mint: **Cinnamon**, not "Cinnamon on Wayland"). There's no service as on Windows: nobody can connect before sign-in, there's no Ctrl+Alt+Del, and while the computer is locked the other person sees the lock screen. It needs `python3`, which Mint and Ubuntu already have.
 
 **Updates.** **Reiniciar e atualizar** downloads the new AppImage, checks it the same way the Windows service does (the group's release key, and the file's fingerprint), replaces the file and restarts SC-Remote. That works when the AppImage is in a folder you can write to; otherwise the button opens the download page. The file keeps its name (`SC-Remote-x86_64.AppImage`) in every version, so **Iniciar com o computador** keeps working after updates. Up to 1.5.1, SC-Remote stayed closed after updating itself on Linux, though the update was done: open it again and it starts the new version. The update to 1.5.2 still ends that way, because it is the old version that restarts; from 1.5.2 on it opens again by itself.
+
+## 8. Android
+
+SC-Remote for Android controls the PCs from a phone or tablet. It's tested on Android 13, 15 and 16, and should run from Android 8 on with an up-to-date **Android System WebView** (the Play Store updates it).
+
+### Installing
+
+1. On the phone, open the [Releases page](https://github.com/ngskn1/sc-remote/releases/latest) and download `SC-Remote-1.6.0.apk`.
+2. Open the file. Android asks once to allow the browser (or the file manager) to install apps. On a Samsung phone with **Auto Blocker** on, turn that off first (Settings › Security and privacy › Auto Blocker) and on again afterwards.
+3. Type the PC's ID and password and tap **Connect**. The PC stays in the list once the password has worked, and from then on one tap connects.
+
+The PC should run SC-Remote 1.6 or ScreenShare 2.7, or newer. With an older version everything works except typing accents and other characters that a US keyboard doesn't have.
+
+### Controlling the PC
+
+The phone works as a trackpad. The list of gestures shows the first time, and is under **☰ › Gestures**.
+
+| On the phone | On the PC |
+|---|---|
+| Drag one finger | moves the pointer |
+| Tap, tap twice | click, double-click |
+| Hold, then lift (or tap with two fingers) | right-click |
+| Hold, then drag (or tap and drag at once) | drags something, or selects text |
+| Drag two fingers | scrolls |
+| Pinch | zooms the picture on the phone; it then follows the pointer |
+| Tap with three fingers | middle-click |
+
+With **☰ › Your finger › touches the screen**, a tap clicks where the finger is instead.
+
+- **⌨ opens the keyboard.** A row above it has Esc, Tab, Ctrl, Alt, Win, Shift, the arrows, Del, F1 to F12 and so on. Tap Ctrl (or Alt, Shift, Win) and then a letter for a shortcut; hold it to keep it down until you tap it again. For the Windows key alone, tap Win twice.
+- **☰ has the rest:** files, rotating, the picture's quality, Ctrl+Alt+Del and disconnecting. ⌨ and ☰ can be dragged out of the way.
+- **A mouse and keyboard connected to the phone** (Bluetooth or USB) work as on a computer.
+
+### Files and clipboard
+
+- **From the PC to the phone:** ☰ › **Files**, then tap a file (or ⬇ on a folder). It goes to `Download/SC-Remote`; **Change** picks another folder. Files copied on the PC (Ctrl+C) are also offered for saving.
+- **From the phone to the PC:** open the folder on the PC, then **Upload…** picks photos or files. The **On this phone** tab browses the phone's folders. For that, Android asks you to allow access to all files; it's optional.
+- **Text** copied on one side can be pasted on the other. Android only lets an app see the clipboard while it's open, so text copied in another app is sent when you come back to SC-Remote.
+
+### In the background
+
+A session goes on while you use another app, with a notification that can end it, so file transfers aren't interrupted. The picture is paused meanwhile, to save data and battery. After 10 minutes away with no transfer, it disconnects.
+
+### Security and updates
+
+- Saved passwords are encrypted with a key kept in Android's keystore, and are left out of phone backups.
+- The app checks for new versions, and accepts only files signed with the group's release key. Android asks you to confirm each installation, and the first time also to let SC-Remote install apps.
