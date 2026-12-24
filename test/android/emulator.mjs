@@ -40,7 +40,7 @@ const typed = () => fs.readFileSync(S + '/typed.txt', 'utf8');
 const doc = crypto.randomBytes(2 * 1024 * 1024 + 77); fs.writeFileSync(PC + '/docs/dados ção.bin', doc);
 
 /* the phone */
-adb('wait-for-device'); sh('input keyevent 82'); sh('settings put secure show_ime_with_hard_keyboard 1'); sh('settings put secure immersive_mode_confirmations confirmed'); sh('settings put global device_name "Test Phone"');
+adb('wait-for-device'); sh('input keyevent 82'); sh('settings put global hide_error_dialogs 1'); sh('settings put secure show_ime_with_hard_keyboard 1'); sh('settings put secure immersive_mode_confirmations confirmed'); sh('settings put global device_name "Test Phone"');
 sh('logcat -c'); try { adb('uninstall', APP); } catch {}
 console.log(adb('install', '-r', APK).trim()); sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS || true`);
 console.log('Android ' + sh('getprop ro.build.version.release').trim() + ', WebView ' + (sh('dumpsys package com.google.android.webview').match(/versionName=(\S+)/) || [])[1]);

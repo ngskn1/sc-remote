@@ -53,7 +53,7 @@ jobs:
           echo no | "$M/avdmanager" create avd -n phone -k "$I" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >"$HOME/emulator.txt" 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 "$HOME/emulator.txt"; exit 1; }
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; settings put global hide_error_dialogs 1' || { tail -40 "$HOME/emulator.txt"; exit 1; }
           sleep 15
       - name: Test
         env:
