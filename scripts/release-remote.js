@@ -25,8 +25,8 @@ const fail = m => { console.error('release: ' + m); process.exit(1); };
 const ref = process.env.GITHUB_REF_TYPE === 'tag' ? process.env.GITHUB_REF_NAME : null;
 if (ref && ref !== 'v' + VERSION) fail(`the tag ${ref} doesn't match SC-Remote's version ${VERSION} (build/sc-remote/release.json)`);
 
-// The downloads: the Windows installer (always), and the Mac disk image and Linux AppImage when built.
-// RELEASE_REQUIRE=win32,darwin,linux (as the release workflow sets it) makes a missing one an error.
+// The downloads: the Windows installer (always), and the Mac disk image, Linux AppImage and Android APK when built.
+// RELEASE_REQUIRE=win32,darwin,linux,android (as the release workflow sets it) makes a missing one an error.
 const tag = 'v' + VERSION;
 const FILES = {
   win32: `SC-Remote-Setup-${VERSION}.exe`,

@@ -189,7 +189,7 @@ Files:
 
 ## Releasing SC-Remote
 
-Releases are built and published by GitHub Actions (`.github/workflows/release-sc-remote.yml`) on Windows, Mac and Linux runners; each build is started once to check that it works before anything is published. Each release has the Windows installer, the Mac disk image, the Linux AppImage, and `sc-remote-update.json`, a small manifest (version, and the download address and SHA-256 of each file) signed with the **release key**. Installed copies check `releases/latest/download/sc-remote-update.json` when they start. They only accept a manifest signed with that key, and the service checks the downloaded installer against the manifest's SHA-256 before running it.
+Releases are built and published by GitHub Actions (`.github/workflows/release-sc-remote.yml`) on Windows, Mac and Linux runners; each computer build is started once to check that it works before anything is published (the Android app is tested on emulators by `android-test.yml`). Each release has the Windows installer, the Mac disk image, the Linux AppImage, the Android APK, and `sc-remote-update.json`, a small manifest (version, and the download address and SHA-256 of each file) signed with the **release key**. Installed copies check `releases/latest/download/sc-remote-update.json` when they start. They only accept a manifest signed with that key, and the service checks the downloaded installer against the manifest's SHA-256 before running it.
 
 To release a new version:
 
@@ -199,7 +199,7 @@ To release a new version:
 
 Optional release notes: set the repository variable `SC_REMOTE_RELEASE_NOTES` (Settings › Secrets and variables › Actions › Variables) before releasing.
 
-**The release key.** The private key is stored only in the repository secret `SC_REMOTE_UPDATE_KEY`. Its public half, `build/sc-remote/update-public.pem`, is built into every copy. Never commit the private key (`.gitignore` blocks `*.pem` except the public one). If the key is lost or leaked, make a new pair, replace `update-public.pem` and the secret, and install the next version by hand on every PC once, since copies only trust the old key. To make a new pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out key.pem` and `openssl pkey -in key.pem -pubout -out build/sc-remote/update-public.pem`.
+**The release key.** The private key is stored only in the repository secret `SC_REMOTE_UPDATE_KEY`. Its public half, `build/sc-remote/update-public.pem`, is built into every copy. Never commit the private key (`.gitignore` blocks `*.pem` except the public key and certificate). If the key is lost or leaked, make a new pair, replace `update-public.pem` and the secret, and install the next version by hand on every PC once, since copies only trust the old key. The same key signs the Android app: `android/signing-cert.pem` is its public certificate, which must stay the same, because Android only installs an update that has the installed app's signature (with a new key, people uninstall SC-Remote on the phone once and install it again). To make a new pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out key.pem` and `openssl pkey -in key.pem -pubout -out build/sc-remote/update-public.pem`.
 
 To sign locally instead (e.g. to test): `npm run dist:remote`, then `SC_REMOTE_UPDATE_KEY_FILE=key.pem npm run release:remote` writes `dist-remote/sc-remote-update.json`, and adding `-- --publish` uploads the files with the `gh` CLI.
 

@@ -1,5 +1,5 @@
-# Builds SC-Remote for Windows (installer), Mac (disk image) and Linux (AppImage), checks that each one starts,
-# and publishes them as one GitHub release, with the signed update manifest that installed copies check.
+# Builds SC-Remote for Windows (installer), Mac (disk image), Linux (AppImage) and Android (APK), checks that the
+# computer versions start (the Android app is tested on an emulator by android-test.yml), and publishes them as one GitHub release, with the signed update manifest that installed copies check.
 #   Release a new version: raise "version" in build/sc-remote/release.json, commit, then either push a tag "v<version>"
 #   (git tag v1.5.1 && git push origin v1.5.1) or run this workflow from the Actions tab.
 name: SC-Remote release
@@ -101,8 +101,37 @@ jobs:
           path: dist-remote/SC-Remote-x86_64.AppImage
           if-no-files-found: error
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --ignore-scripts && npm run assets
+      # signed with the release key: Android accepts an update only if it has the same signature as the installed app
+      - run: node scripts/build-android.js
+        env:
+          SC_REMOTE_UPDATE_KEY: ${{ secrets.SC_REMOTE_UPDATE_KEY }}
+      - name: Check its signature and version
+        run: |
+          V=$(node -p "require('./build/sc-remote/release.json').version"); T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          want=$(openssl x509 -in android/signing-cert.pem -outform DER | sha256sum | cut -d' ' -f1)
+          "$T/apksigner" verify --print-certs "dist-remote/SC-Remote-$V.apk" | tee certs.txt; grep -q "SHA-256 digest: $want" certs.txt
+          "$T/aapt2" dump badging "dist-remote/SC-Remote-$V.apk" | tee badging.txt | head -5; grep -q "versionName='$V'" badging.txt; ! grep -q application-debuggable badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist-remote/SC-Remote-*.apk
+          if-no-files-found: error
+
   publish:
-    needs: [windows, mac, linux]
+    needs: [windows, mac, linux, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -116,7 +145,7 @@ jobs:
       - name: Sign the update manifest and publish the release
         env:
           SC_REMOTE_UPDATE_KEY: ${{ secrets.SC_REMOTE_UPDATE_KEY }}
-          RELEASE_REQUIRE: win32,darwin,linux
+          RELEASE_REQUIRE: win32,darwin,linux,android
           RELEASE_NOTES: ${{ vars.SC_REMOTE_RELEASE_NOTES }}
           GH_TOKEN: ${{ github.token }}
         run: |
