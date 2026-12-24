@@ -1,0 +1,19 @@
+# Text typed on Windows for a phone (test/windows/typing.mjs).
+name: Windows typing test
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+    paths: ['windows/Helper.cs', 'remote/inject-windows.ps1', 'test/windows/typing.mjs', '.github/workflows/windows-typing.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/build-windows-bin.js
+      - run: node test/windows/typing.mjs
