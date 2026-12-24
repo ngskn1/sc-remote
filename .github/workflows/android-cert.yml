@@ -1,0 +1,21 @@
+# One-time: the public certificate of the release key, which Android needs to recognise SC-Remote's updates.
+name: Android certificate
+on:
+  push:
+    branches: [android-cert]
+permissions:
+  contents: read
+jobs:
+  cert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          SC_REMOTE_UPDATE_KEY: ${{ secrets.SC_REMOTE_UPDATE_KEY }}
+        run: |
+          umask 077; K=$(mktemp); trap 'rm -f "$K"' EXIT
+          printf '%s\n' "$SC_REMOTE_UPDATE_KEY" > "$K"
+          openssl req -x509 -new -key "$K" -sha256 -days 18250 -set_serial 1 -subj "/CN=SC-Remote" -out cert.pem
+          openssl x509 -in cert.pem -noout -pubkey > pub.pem
+          diff <(openssl pkey -pubin -in pub.pem -outform DER | sha256sum) <(openssl pkey -pubin -in build/sc-remote/update-public.pem -outform DER | sha256sum) && echo "matches update-public.pem"
+          cat cert.pem
