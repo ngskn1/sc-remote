@@ -59,6 +59,15 @@ jobs:
         env:
           OUT: /tmp/out
         run: node test/android/emulator.mjs dist-remote/SC-Remote-debug.apk
+      - name: Updating itself from the published release
+        if: always() && matrix.api != 33
+        env:
+          OUT: /tmp/out
+          GH_TOKEN: ${{ github.token }}
+          SC_ANDROID_VERSION: 0.0.1
+        run: |
+          node scripts/build-android.js --debug
+          node test/android/update.mjs dist-remote/SC-Remote-debug.apk
       - name: What it looked like (small screenshots, as text in this log)
         if: always()
         run: |
