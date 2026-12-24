@@ -127,6 +127,12 @@ $('feedback').onclick = () => R.openFeedback();
 (async () => {
   const info = await R.appInfo();
   I18N.setLang(info.lang); I18N.translatePage();
+  // (the pages run in Android's WebView, which the Play Store updates; 2021 or newer is fine)
+  if (!Element.prototype.replaceChildren || !crypto.subtle) {
+    document.querySelector('main').innerHTML = '<h1>SC-Remote</h1><p></p>';
+    document.querySelector('p').textContent = t('SC-Remote needs a newer version of "Android System WebView". Update it in the Play Store, then open SC-Remote again.');
+    return;
+  }
   $('lang').value = info.lang; $('lang').onchange = async () => { await R.setLang($('lang').value); location.reload(); };
   $('ver').textContent = `SC-Remote ${info.version} · Android`;
   if (info.feedback) $('feedback').classList.remove('hidden');

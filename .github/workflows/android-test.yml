@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 30]
+        api: [36, 35, 33]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -36,7 +36,7 @@ jobs:
           path: dist-remote/SC-Remote-debug.apk
       - name: The PC's side
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xterm xclip xdotool python3-xlib libx11-dev libxfixes-dev libxcursor-dev libxi-dev
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xterm xclip xdotool python3-xlib imagemagick libx11-dev libxfixes-dev libxcursor-dev libxi-dev
           node node_modules/electron/install.js && npm run linux-bin
       - name: An emulator
         run: |
@@ -54,11 +54,8 @@ jobs:
         env:
           OUT: /tmp/out
         run: node test/android/emulator.mjs dist-remote/SC-Remote-debug.apk
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: results-${{ matrix.api }}
-          path: |
-            /tmp/out/shots
-            /tmp/out/logcat.txt
-            /tmp/out/agent.txt
+      - name: What it looked like (small screenshots, as text in this log)
+        if: always()
+        run: |
+          grep -E 'SC-Remote|AndroidRuntime|chromium' /tmp/out/logcat.txt | grep -vE 'variations|EGL' | tail -60 | cut -c1-300 || true
+          montage -label '%t' /tmp/out/shots/*.png -tile 7x -geometry 330x+5+5 -background '#444' /tmp/out/all.jpg && echo "SHOTS-BEGIN" && base64 -w 2000 <(convert /tmp/out/all.jpg -quality 60 jpg:-) && echo "SHOTS-END"

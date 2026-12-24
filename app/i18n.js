@@ -306,6 +306,7 @@
     '📋 A picture was copied on {0}. Save it to this phone?': '📋 Uma imagem foi copiada em {0}. Salvar neste celular?',
     'that file is no longer available: pick it again': 'esse arquivo não está mais disponível: escolha-o de novo',
     'Your PCs': 'Seus PCs',
+    'SC-Remote needs a newer version of "Android System WebView". Update it in the Play Store, then open SC-Remote again.': 'O SC-Remote precisa de uma versão mais nova do "Android System WebView". Atualize-o na Play Store e abra o SC-Remote de novo.',
     'Connected to {0}': 'Conectado a {0}',
     'Remember this PC': 'Lembrar este PC',
     'Update': 'Atualizar',
